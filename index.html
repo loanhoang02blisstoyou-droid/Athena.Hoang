@@ -1,0 +1,2690 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Athena Hoàng — Quản Lý Cuộc Sống</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              blueDark: '#1D4ED8',
+              green: '#16A34A',
+              greenDark: '#15803D',
+              ink: '#0F172A',
+              slate: '#334155',
+              surface: '#F8FAFC',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .nav-item.active { background-color: #EFF6FF; color: #2563EB; font-weight: 600; border-right: 3px solid #2563EB; }
+    .calendar-cell { min-height: 108px; }
+    @media (max-width: 640px) { .calendar-cell { min-height: 76px; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased overflow-x-hidden">
+
+  <!-- Toast Notification Container (No alert()/confirm()) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-base shadow-sm">
+            A
+          </div>
+          <div>
+            <h1 class="font-bold text-slate-900 leading-tight tracking-tight">Athena Hoàng</h1>
+            <p class="text-[11px] text-slate-500">Quản lý cuộc sống</p>
+          </div>
+        </div>
+        <button class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" onclick="toggleSidebar(false)" aria-label="Đóng menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation List -->
+      <nav id="sidebarNav" class="flex-1 overflow-y-auto py-3 px-2 space-y-0.5 text-sm"></nav>
+
+      <!-- Footer Date Summary -->
+      <div class="p-3 border-t border-slate-200 bg-slate-50/70">
+        <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wider mb-1">Ngày đang chọn</div>
+        <div id="sidebarDateDisplay" class="text-sm font-semibold text-slate-800">20/12/2026</div>
+        <button onclick="resetToToday()" class="mt-2 w-full text-xs font-medium text-blue-600 hover:bg-blue-50 py-1.5 px-2 rounded-lg border border-blue-200 transition">
+          Về hôm nay
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-700" onclick="toggleSidebar(true)" aria-label="Mở menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-slate-900 truncate">Tổng quan</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 truncate">Theo dõi lịch trình và dữ liệu thực tế theo ngày</p>
+          </div>
+        </div>
+
+        <!-- Real Date Selector -->
+        <div class="flex items-center gap-2">
+          <button onclick="shiftSelectedDate(-1)" class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700" title="Ngày trước">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <input id="globalDatePicker" type="date" onchange="setSelectedDate(this.value)"
+            class="px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button onclick="shiftSelectedDate(1)" class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700" title="Ngày sau">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Module Content -->
+      <main id="mainContent" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div id="modalBox" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Chi tiết</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (No native confirm()) -->
+  <div id="confirmOverlay" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-5">
+      <h3 class="text-base font-bold text-slate-900 mb-2">Xác nhận</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5">Bạn có chắc chắn muốn xoá mục này?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirm(false)" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700">Huỷ</button>
+        <button onclick="closeConfirm(true)" class="px-4 py-2 text-sm font-medium rounded-xl bg-slate-900 hover:bg-slate-800 text-white">Xác nhận xoá</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTS, STATE & LOCALSTORAGE
+     *************************************************************************/
+    const STORAGE_KEY = 'athena_hoang_spa_v1';
+    const PRIVATE_PASS = 'Hkl@10041975';
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Tổng quan', icon: 'layout-dashboard', subtitle: 'Tóm tắt theo ngày thực tế đang chọn' },
+      { id: 'study', label: 'Học tập', icon: 'book-open-text', subtitle: 'Thư mục môn học, ghi chú & bài kiểm tra' },
+      { id: 'food', label: 'Ăn uống & Thực đơn', icon: 'utensils', subtitle: 'Bữa ăn, calo, tiền ăn, nước uống & lịch thực đơn' },
+      { id: 'health', label: 'Sức khỏe & Chăm sóc', icon: 'heart-pulse', subtitle: 'Nhắc nhở hằng ngày, gội đầu, mặt nạ & chu kỳ' },
+      { id: 'finance', label: 'Chi tiêu', icon: 'wallet', subtitle: 'Quản lý thu nhập & chi tiêu cá nhân' },
+      { id: 'moments', label: 'Khoảnh khắc', icon: 'camera', subtitle: 'Lưu giữ ảnh hằng ngày phong cách Locket' },
+      { id: 'invest', label: 'Đầu tư & Tiết kiệm', icon: 'trending-up', subtitle: 'Sổ tiết kiệm & danh mục đầu tư (Khoá riêng tư)', locked: true },
+      { id: 'habits', label: 'Habit Tracker', icon: 'check-square', subtitle: 'Theo dõi thói quen theo tuần, tháng & năm' },
+      { id: 'inventory', label: 'Tồn kho cá nhân', icon: 'package', subtitle: 'Mỹ phẩm, skincare, đồ dùng & hạn sử dụng' },
+      { id: 'plans', label: 'Kế hoạch & Dự định', icon: 'calendar-range', subtitle: 'Mục tiêu theo tuần, tháng & năm' },
+      { id: 'accounts', label: 'Tài khoản & Mật khẩu', icon: 'key-round', subtitle: 'Lưu trữ tài khoản an toàn (Khoá riêng tư)', locked: true },
+      { id: 'shopping', label: 'Kế hoạch mua sắm', icon: 'shopping-bag', subtitle: 'Danh sách cần mua & dự toán ngân sách' },
+      { id: 'youtube', label: 'YouTube Library', icon: 'youtube', subtitle: 'Phân loại & lưu trữ video YouTube yêu thích' },
+      { id: 'shelf', label: 'Sách & Phim', icon: 'library', subtitle: 'Ghi chú, đánh giá & tổng kết sách/phim' },
+    ];
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateVN(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatMoney(n) {
+      const num = Number(n) || 0;
+      return num.toLocaleString('vi-VN') + 'đ';
+    }
+
+    function uid(prefix = 'id') {
+      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Default seed data (Vietnamese, realistic, editable/deletable)
+    function createDefaultData() {
+      const today = getTodayISO();
+      const [y, m] = today.split('-');
+      const prevDay = (() => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10); })();
+      const nextWeek = (() => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + 10); return d.toISOString().slice(0, 10); })();
+      const periodStart = `${y}-${m}-05`;
+      const periodEnd = `${y}-${m}-09`;
+
+      return {
+        studyFolders: [
+          {
+            id: 'sf_1',
+            name: 'Tiếng Anh Giao Tiếp',
+            notes: [
+              { id: 'sn_1', title: 'Cấu trúc câu lịch sự', content: 'Would you mind + V-ing?\nCould you please + V?\nI appreciate your help.', updatedAt: today }
+            ],
+            docs: [
+              {
+                id: 'sd_1',
+                name: 'tu-vung-cong-so.txt',
+                content: 'Deadline là hạn chót hoàn thành công việc. Agenda là chương trình nghị sự của cuộc họp. Follow up là theo dõi tiến độ sau khi trao đổi. Feedback là ý kiến phản hồi để cải thiện chất lượng.',
+                summary: '• Deadline: hạn chót hoàn thành công việc.\n• Agenda: chương trình nghị sự cuộc họp.\n• Follow up: theo dõi tiến độ sau trao đổi.\n• Feedback: ý kiến phản hồi cải thiện.',
+                uploadedAt: today
+              }
+            ]
+          },
+          {
+            id: 'sf_2',
+            name: 'Quản trị Thời gian',
+            notes: [
+              { id: 'sn_2', title: 'Ma trận Eisenhower', content: '1. Quan trọng & Khẩn cấp: Làm ngay.\n2. Quan trọng & Không khẩn cấp: Lên lịch.\n3. Không quan trọng & Khẩn cấp: Ủy quyền.\n4. Không quan trọng & Không khẩn cấp: Loại bỏ.', updatedAt: today }
+            ],
+            docs: []
+          }
+        ],
+        foodLogs: {
+          [today]: [
+            { id: 'fl_1', meal: 'Sáng', name: 'Bánh mì ốp la & sữa đậu nành', calories: 420, price: 35000, image: '' },
+            { id: 'fl_2', meal: 'Trưa', name: 'Cơm gạo lứt ức gà luộc & rau', calories: 580, price: 55000, image: '' }
+          ]
+        },
+        waterLogs: { [today]: 5 },
+        foodReminders: [
+          { id: 'fr_1', time: '07:30', label: 'Ăn sáng đủ chất' },
+          { id: 'fr_2', time: '12:00', label: 'Ăn trưa đúng giờ' },
+          { id: 'fr_3', time: '15:00', label: 'Uống 1 ly nước' },
+          { id: 'fr_4', time: '18:30', label: 'Ăn tối nhẹ nhàng' }
+        ],
+        mealPlanner: {
+          [today]: { sang: 'Bánh mì trứng', tru: 'Cơm ức gà', toi: 'Canh bí đỏ & đậu hũ' }
+        },
+        healthReminders: [
+          { id: 'hr_1', time: '07:00', label: 'Skincare buổi sáng (Sữa rửa mặt, Toner, KCN)' },
+          { id: 'hr_2', time: '19:30', label: 'Tắm nước ấm thư giãn' },
+          { id: 'hr_3', time: '22:00', label: 'Skincare tối (Tẩy trang, Serum, Kem dưỡng)' },
+          { id: 'hr_4', time: '23:00', label: 'Đi ngủ sớm' }
+        ],
+        healthDone: {
+          [today]: { hr_1: true }
+        },
+        hairWashLogs: [prevDay, today],
+        hairWashInterval: 3, // days
+        maskLogs: [prevDay],
+        maskPlanned: [today],
+        periodCycles: [
+          { id: 'pc_1', start: periodStart, end: periodEnd, note: 'Chu kỳ đều, hơi mệt ngày đầu' }
+        ],
+        periodCycleLength: 28,
+        transactions: [
+          { id: 'tx_1', type: 'income', name: 'Lương tháng', amount: 12000000, category: 'Thu nhập', date: `${y}-${m}-05` },
+          { id: 'tx_2', type: 'expense', name: 'Đi chợ thực phẩm tuần', amount: 450000, category: 'Ăn uống', date: today },
+          { id: 'tx_3', type: 'expense', name: 'Mua sách kỹ năng', amount: 165000, category: 'Học tập', date: today },
+          { id: 'tx_4', type: 'expense', name: 'Đổ xăng', amount: 80000, category: 'Di chuyển', date: prevDay }
+        ],
+        moments: [],
+        investments: [
+          { id: 'inv_1', category: 'Tiết kiệm ngân hàng', name: 'Sổ Vietcombank 6 tháng', amount: 50000000, rate: '4.8%/năm', startDate: `${y}-06-25`, dueDate: nextWeek, note: 'Tự động tái tục gốc' },
+          { id: 'inv_2', category: 'Vàng / Quỹ', name: 'Chứng chỉ quỹ mở VNDAF', amount: 15000000, rate: 'Linh hoạt', startDate: `${y}-09-10`, dueDate: '', note: 'Đầu tư dài hạn' }
+        ],
+        habits: [
+          { id: 'hb_1', name: 'Uống đủ 2L nước', color: '#2563EB' },
+          { id: 'hb_2', name: 'Đọc sách 20 phút', color: '#16A34A' },
+          { id: 'hb_3', name: 'Tập thể dục 30 phút', color: '#0F172A' }
+        ],
+        habitLogs: {
+          [today]: { hb_1: true, hb_2: true },
+          [prevDay]: { hb_1: true, hb_2: true, hb_3: true }
+        },
+        inventoryCategories: [
+          {
+            id: 'ic_1',
+            name: 'Skincare & Mỹ phẩm',
+            items: [
+              { id: 'ii_1', name: 'Kem chống nắng Anessa', qty: 1, minQty: 1, note: 'HSD 08/2027 - Ngăn 1 bàn trang điểm' },
+              { id: 'ii_2', name: 'Tẩy trang Bioderma', qty: 2, minQty: 1, note: 'Còn mới 1 chai dự phòng' }
+            ]
+          },
+          {
+            id: 'ic_2',
+            name: 'Đồ dùng cá nhân',
+            items: [
+              { id: 'ii_3', name: 'Bông tẩy trang (hộp)', qty: 1, minQty: 2, note: 'Sắp hết, cần mua thêm' }
+            ]
+          }
+        ],
+        plans: {
+          week: [{ id: 'pl_1', periodKey: getWeekKey(today), text: 'Hoàn thành bài tập Tiếng Anh tuần này', done: false }],
+          month: [{ id: 'pl_2', periodKey: `${y}-${m}`, text: 'Tiết kiệm thêm 3.000.000đ trong tháng', done: false }],
+          year: [{ id: 'pl_3', periodKey: `${y}`, text: 'Đọc xong ít nhất 12 cuốn sách', done: false }]
+        },
+        accountFolders: [
+          {
+            id: 'af_1',
+            name: 'Mạng xã hội',
+            accounts: [
+              { id: 'ac_1', platform: 'Google / Gmail', username: 'athena.hoang@gmail.com', password: 'SamplePassword123', note: 'Email chính' }
+            ]
+          },
+          {
+            id: 'af_2',
+            name: 'Ngân hàng',
+            accounts: [
+              { id: 'ac_2', platform: 'Vietcombank Digibank', username: '090xxxxxxx', password: 'BankPin@2026', note: 'Không chia sẻ cho ai' }
+            ]
+          }
+        ],
+        shoppingList: [
+          { id: 'sh_1', name: 'Bông tẩy trang Silcot', category: 'Skincare', price: 65000, priority: 'Cao', bought: false },
+          { id: 'sh_2', name: 'Sổ tay kế hoạch 2027', category: 'Học tập', price: 120000, priority: 'Trung bình', bought: false }
+        ],
+        youtubeCategories: [
+          {
+            id: 'yt_1',
+            name: 'Thể dục',
+            videos: [
+              { id: 'yv_1', title: '15 Phút Cardio Nhẹ Nhàng Tại Nhà', url: 'https://www.youtube.com/watch?v=ml6cT4AZdqI', videoId: 'ml6cT4AZdqI' }
+            ]
+          },
+          {
+            id: 'yt_2',
+            name: 'Học tập',
+            videos: []
+          }
+        ],
+        books: [
+          {
+            id: 'bk_1',
+            title: 'Atomic Habits',
+            author: 'James Clear',
+            status: 'Đang đọc',
+            rating: 5,
+            cover: '',
+            notes: 'Thay đổi nhỏ 1% mỗi ngày tạo ra kết quả lớn theo thời gian.',
+            summary: 'Tập trung vào hệ thống thay vì chỉ đặt mục tiêu.',
+            files: []
+          }
+        ],
+        movies: [
+          {
+            id: 'mv_1',
+            title: 'Soul',
+            director: 'Pete Docter',
+            status: 'Đã xem',
+            rating: 5,
+            cover: '',
+            notes: 'Nhạc jazz hay, hình ảnh đẹp và rất chữa lành.',
+            summary: 'Trân trọng những khoảnh khắc bình dị của cuộc sống.',
+            files: []
+          }
+        ]
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultData();
+        return Object.assign(createDefaultData(), JSON.parse(raw));
+      } catch (e) {
+        console.error('Lỗi đọc localStorage:', e);
+        return createDefaultData();
+      }
+    }
+
+    let state = loadData();
+    let currentView = 'dashboard';
+    let selectedDate = getTodayISO();
+    let unlocked = { invest: false, accounts: false };
+
+    // View-specific UI states
+    let uiState = {
+      studyFolderId: state.studyFolders[0]?.id || null,
+      studyTab: 'notes', // 'notes' | 'docs'
+      activeNoteId: state.studyFolders[0]?.notes?.[0]?.id || null,
+      activeDocId: state.studyFolders[0]?.docs?.[0]?.id || null,
+      activeQuiz: null, // { questions: [], userAnswers: {}, graded: false }
+      mealPlannerMode: 'month', // 'week' | 'month'
+      healthViewMode: 'month', // 'week' | 'month'
+      financeCategoryFilter: 'Tất cả',
+      financeMonthFilter: selectedDate.slice(0, 7),
+      investMonthFilter: 'Tất cả',
+      habitMode: 'week', // 'week' | 'month' | 'year'
+      planMode: 'week', // 'week' | 'month' | 'year'
+      accountFolderId: state.accountFolders[0]?.id || null,
+      ytCategoryId: state.youtubeCategories[0]?.id || null,
+      shelfTab: 'books', // 'books' | 'movies'
+      showPasswords: {},
+      revealedPrivatePass: false,
+      inventoryCatId: state.inventoryCategories[0]?.id || null
+    };
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Bộ nhớ trình duyệt gần đầy (có thể do ảnh lớn). Hãy xoá bớt ảnh cũ.', 'error');
+      }
+    }
+
+    /*************************************************************************
+     * 2. DATE HELPERS
+     *************************************************************************/
+    function getWeekKey(iso) {
+      const d = new Date(iso + 'T00:00:00');
+      const dayNum = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - dayNum);
+      return d.toISOString().slice(0, 10); // Monday ISO
+    }
+
+    function getWeekDates(iso) {
+      const start = new Date(getWeekKey(iso) + 'T00:00:00');
+      const arr = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        arr.push(d.toISOString().slice(0, 10));
+      }
+      return arr;
+    }
+
+    function getMonthMatrix(year, monthIndex) {
+      // monthIndex: 0-11, returns array of ISO strings or null for padding (Mon-Sun)
+      const first = new Date(year, monthIndex, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < startOffset; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const m = String(monthIndex + 1).padStart(2, '0');
+        const day = String(d).padStart(2, '0');
+        cells.push(`${year}-${m}-${day}`);
+      }
+      while (cells.length % 7 !== 0) cells.push(null);
+      return cells;
+    }
+
+    function setSelectedDate(iso) {
+      if (!iso) return;
+      selectedDate = iso;
+      document.getElementById('globalDatePicker').value = iso;
+      document.getElementById('sidebarDateDisplay').textContent = formatDateVN(iso);
+      renderCurrentView();
+    }
+
+    function shiftSelectedDate(days) {
+      const d = new Date(selectedDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      setSelectedDate(d.toISOString().slice(0, 10));
+    }
+
+    function resetToToday() {
+      setSelectedDate(getTodayISO());
+    }
+
+    /*************************************************************************
+     * 3. UI UTILITIES (Toast, Modal, Confirm, Sidebar)
+     *************************************************************************/
+    function showToast(msg, type = 'success') {
+      const el = document.createElement('div');
+      const color = type === 'error' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-blue-600 border-blue-700 text-white';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-200 ${color}`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 200); }, 2600);
+    }
+
+    function openModal(title, html, maxWidth = 'max-w-2xl') {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      const box = document.getElementById('modalBox');
+      box.className = `bg-white rounded-2xl border border-slate-200 shadow-xl w-full ${maxWidth} max-h-[90vh] flex flex-col overflow-hidden`;
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    let confirmCallback = null;
+    function askConfirm(message, onYes) {
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onYes;
+      const ov = document.getElementById('confirmOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function closeConfirm(yes) {
+      const ov = document.getElementById('confirmOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+      if (yes && typeof confirmCallback === 'function') confirmCallback();
+      confirmCallback = null;
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (open) { sb.classList.remove('-translate-x-full'); bd.classList.remove('hidden'); }
+      else { sb.classList.add('-translate-x-full'); bd.classList.add('hidden'); }
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Đã sao chép vào clipboard');
+      } catch (e) {
+        showToast('Không thể sao chép', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      nav.innerHTML = NAV_ITEMS.map(item => `
+        <button onclick="navigate('${item.id}')" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-slate-700 hover:bg-slate-100 transition ${currentView === item.id ? 'active' : ''}">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">${item.label}</span>
+          </span>
+          ${item.locked ? `<i data-lucide="${unlocked[item.id] ? 'lock-open' : 'lock'}" class="w-3.5 h-3.5 shrink-0 ${unlocked[item.id] ? 'text-green-600' : 'text-slate-400'}"></i>` : ''}
+        </button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function navigate(viewId) {
+      // Auto-lock previous private section when leaving it
+      if ((currentView === 'invest' || currentView === 'accounts') && currentView !== viewId) {
+        unlocked[currentView] = false;
+      }
+      currentView = viewId;
+      toggleSidebar(false);
+      renderSidebar();
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      const meta = NAV_ITEMS.find(i => i.id === currentView) || NAV_ITEMS[0];
+      document.getElementById('pageTitle').textContent = meta.label;
+      document.getElementById('pageSubtitle').textContent = meta.subtitle;
+
+      const main = document.getElementById('mainContent');
+
+      // Check lock screen for private modules
+      if ((currentView === 'invest' || currentView === 'accounts') && !unlocked[currentView]) {
+        main.innerHTML = renderLockScreen(currentView, meta.label);
+        lucide.createIcons();
+        return;
+      }
+
+      const renderers = {
+        dashboard: renderDashboard,
+        study: renderStudy,
+        food: renderFood,
+        health: renderHealth,
+        finance: renderFinance,
+        moments: renderMoments,
+        invest: renderInvest,
+        habits: renderHabits,
+        inventory: renderInventory,
+        plans: renderPlans,
+        accounts: renderAccounts,
+        shopping: renderShopping,
+        youtube: renderYoutube,
+        shelf: renderShelf
+      };
+      main.innerHTML = (renderers[currentView] || renderDashboard)();
+      lucide.createIcons();
+    }
+
+    /*************************************************************************
+     * 4. LOCK SCREEN (Đầu tư & Tài khoản)
+     *************************************************************************/
+    function renderLockScreen(viewId, label) {
+      return `
+        <div class="max-w-md mx-auto mt-12 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 text-white flex items-center justify-center mb-4">
+            <i data-lucide="shield-lock" class="w-7 h-7"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-1">Mục bảo mật riêng tư</h3>
+          <p class="text-sm text-slate-500 mb-6">Nhập mật khẩu để truy cập <strong>${label}</strong></p>
+          <form onsubmit="unlockModule(event, '${viewId}')" class="space-y-4 text-left">
+            <div class="relative">
+              <input id="privatePassInput" type="${uiState.revealedPrivatePass ? 'text' : 'password'}" placeholder="Nhập mật khẩu..." required
+                class="w-full px-4 py-2.5 pr-11 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="uiState.revealedPrivatePass = !uiState.revealedPrivatePass; renderCurrentView();"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800">
+                <i data-lucide="${uiState.revealedPrivatePass ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p id="lockErrorMsg" class="text-xs text-red-600 hidden">Mật khẩu không chính xác. Vui lòng thử lại.</p>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+              Mở khoá
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function unlockModule(e, viewId) {
+      e.preventDefault();
+      const val = document.getElementById('privatePassInput').value;
+      if (val === PRIVATE_PASS) {
+        unlocked[viewId] = true;
+        uiState.revealedPrivatePass = false;
+        showToast('Đã mở khoá mục riêng tư');
+        renderSidebar();
+        renderCurrentView();
+      } else {
+        document.getElementById('lockErrorMsg').classList.remove('hidden');
+      }
+    }
+
+    function lockModule(viewId) {
+      unlocked[viewId] = false;
+      renderSidebar();
+      renderCurrentView();
+      showToast('Đã khoá mục này');
+    }
+
+    /*************************************************************************
+     * 5. MODULE: DASHBOARD
+     *************************************************************************/
+    function renderDashboard() {
+      const todayFoods = state.foodLogs[selectedDate] || [];
+      const totalCal = todayFoods.reduce((s, x) => s + (Number(x.calories) || 0), 0);
+      const totalFoodMoney = todayFoods.reduce((s, x) => s + (Number(x.price) || 0), 0);
+      const todayExpense = state.transactions
+        .filter(t => t.date === selectedDate && t.type === 'expense')
+        .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const totalHabits = state.habits.length;
+      const doneHabits = state.habits.filter(h => state.habitLogs[selectedDate]?.[h.id]).length;
+      const water = state.waterLogs[selectedDate] || 0;
+
+      const sortedWash = [...state.hairWashLogs].sort();
+      const lastWash = sortedWash.length ? sortedWash[sortedWash.length - 1] : null;
+      const nextWash = lastWash ? addDays(lastWash, state.hairWashInterval || 3) : null;
+      const lastMask = [...state.maskLogs].sort().pop() || null;
+
+      return `
+        <div class="space-y-6">
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Chi tiêu hôm nay</span>
+                <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-xl sm:text-2xl font-bold text-slate-900">${formatMoney(todayExpense)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Tiền ăn ghi nhận: ${formatMoney(totalFoodMoney)}</div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Calo đã nạp</span>
+                <span class="p-1.5 rounded-lg bg-green-50 text-green-600"><i data-lucide="flame" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-xl sm:text-2xl font-bold text-slate-900">${totalCal} kcal</div>
+              <div class="text-[11px] text-slate-500 mt-1">${todayFoods.length} bữa ăn • ${water} ly nước</div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Thói quen hoàn thành</span>
+                <span class="p-1.5 rounded-lg bg-green-50 text-green-600"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-xl sm:text-2xl font-bold text-slate-900">${doneHabits}/${totalHabits}</div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div class="bg-green-600 h-full rounded-full" style="width:${totalHabits ? Math.round((doneHabits/totalHabits)*100) : 0}%"></div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Chăm sóc tóc & da</span>
+                <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-sm font-bold text-slate-900">Gội tiếp: ${nextWash ? formatDateVN(nextWash) : 'Chưa có'}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Đắp mặt nạ gần nhất: ${lastMask ? formatDateVN(lastMask) : 'Chưa có'}</div>
+            </div>
+          </div>
+
+          <!-- Reminders & Quick Lists -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <i data-lucide="heart-pulse" class="w-4 h-4 text-blue-600"></i> Nhắc nhở chăm sóc ngày ${formatDateVN(selectedDate)}
+                </h3>
+                <button onclick="navigate('health')" class="text-xs font-medium text-blue-600 hover:underline">Xem tất cả</button>
+              </div>
+              <div class="space-y-2">
+                ${state.healthReminders.length === 0 ? '<p class="text-sm text-slate-400">Chưa có nhắc nhở.</p>' : state.healthReminders.map(r => {
+                  const done = !!state.healthDone[selectedDate]?.[r.id];
+                  return `
+                    <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer">
+                      <span class="flex items-center gap-2.5 text-sm ${done ? 'line-through text-slate-400' : 'text-slate-800'}">
+                        <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleHealthDone('${r.id}')" class="w-4 h-4 accent-green-600 rounded" />
+                        <span>${escapeHtml(r.label)}</span>
+                      </span>
+                      <span class="text-xs font-medium text-slate-500">${escapeHtml(r.time)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <i data-lucide="utensils" class="w-4 h-4 text-green-600"></i> Nhắc giờ ăn & uống nước
+                </h3>
+                <button onclick="navigate('food')" class="text-xs font-medium text-blue-600 hover:underline">Mở ăn uống</button>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-blue-50 border border-blue-100 mb-3">
+                <span class="text-sm font-medium text-slate-800">Nước đã uống hôm nay: <strong class="text-blue-700">${water} ly</strong></span>
+                <div class="flex gap-1.5">
+                  <button onclick="changeWater(-1)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold hover:bg-slate-50">-</button>
+                  <button onclick="changeWater(1)" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">+1 ly</button>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                ${state.foodReminders.map(r => `
+                  <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-sm">
+                    <span class="text-slate-700">${escapeHtml(r.label)}</span>
+                    <span class="text-xs font-semibold text-blue-600">${escapeHtml(r.time)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 6. MODULE: STUDY (NotebookLM + aNotepad)
+     *************************************************************************/
+    function renderStudy() {
+      const folder = state.studyFolders.find(f => f.id === uiState.studyFolderId) || state.studyFolders[0] || null;
+      if (folder && !uiState.studyFolderId) uiState.studyFolderId = folder.id;
+
+      const activeNote = folder?.notes?.find(n => n.id === uiState.activeNoteId) || folder?.notes?.[0] || null;
+      const activeDoc = folder?.docs?.find(d => d.id === uiState.activeDocId) || folder?.docs?.[0] || null;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Folder list -->
+          <div class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 h-fit">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-slate-900">Thư mục môn học</h3>
+              <button onclick="openAddStudyFolder()" class="p-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700" title="Thêm thư mục">
+                <i data-lucide="folder-plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="space-y-1">
+              ${state.studyFolders.length === 0 ? '<p class="text-xs text-slate-400">Chưa có thư mục nào.</p>' : state.studyFolders.map(f => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-sm ${folder?.id === f.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-slate-50 text-slate-700'}"
+                  onclick="uiState.studyFolderId='${f.id}'; uiState.activeNoteId=null; uiState.activeDocId=null; uiState.activeQuiz=null; renderCurrentView();">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="folder" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">${escapeHtml(f.name)}</span>
+                  </span>
+                  <button onclick="event.stopPropagation(); deleteStudyFolder('${f.id}')" class="p-1 text-slate-400 hover:text-red-600" title="Xoá thư mục">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Folder Workspace -->
+          <div class="lg:col-span-9 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+            ${!folder ? '<p class="text-sm text-slate-500 py-8 text-center">Hãy tạo một thư mục môn học để bắt đầu.</p>' : `
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200 mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-900">${escapeHtml(folder.name)}</h3>
+                  <p class="text-xs text-slate-500">${folder.notes.length} ghi chú • ${folder.docs.length} tài liệu</p>
+                </div>
+                <div class="flex bg-slate-100 p-1 rounded-xl">
+                  <button onclick="uiState.studyTab='notes'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.studyTab==='notes' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Ghi chú (aNotepad)</button>
+                  <button onclick="uiState.studyTab='docs'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.studyTab==='docs' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tài liệu & Quiz (NotebookLM)</button>
+                </div>
+              </div>
+
+              ${uiState.studyTab === 'notes' ? `
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                  <div class="md:col-span-4 space-y-2">
+                    <button onclick="addStudyNote('${folder.id}')" class="w-full py-2 rounded-xl border border-dashed border-blue-300 text-blue-600 text-xs font-semibold hover:bg-blue-50 flex items-center justify-center gap-1.5">
+                      <i data-lucide="plus" class="w-4 h-4"></i> Tạo ghi chú mới
+                    </button>
+                    <div class="space-y-1.5 max-h-80 overflow-y-auto">
+                      ${folder.notes.map(n => `
+                        <div onclick="uiState.activeNoteId='${n.id}'; renderCurrentView();" class="p-2.5 rounded-xl border cursor-pointer ${activeNote?.id === n.id ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'}">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="font-semibold text-xs text-slate-900 truncate">${escapeHtml(n.title || 'Không tiêu đề')}</div>
+                            <button onclick="event.stopPropagation(); deleteStudyNote('${folder.id}','${n.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                          </div>
+                          <div class="text-[11px] text-slate-500 mt-0.5">${formatDateVN(n.updatedAt)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                  <div class="md:col-span-8">
+                    ${!activeNote ? '<p class="text-sm text-slate-400 py-8 text-center">Chọn hoặc tạo ghi chú mới.</p>' : `
+                      <div class="space-y-3">
+                        <input id="noteTitleInput" type="text" value="${escapeHtml(activeNote.title)}" placeholder="Tiêu đề ghi chú..."
+                          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <textarea id="noteContentInput" rows="10" placeholder="Ghi bài tại đây..."
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500">${escapeHtml(activeNote.content)}</textarea>
+                        <div class="flex flex-wrap justify-between gap-2">
+                          <button onclick="generateQuizFromText(document.getElementById('noteContentInput').value)" class="px-3.5 py-2 rounded-xl border border-green-600 text-green-700 hover:bg-green-50 text-xs font-semibold flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i> Tạo bài kiểm tra từ ghi chú
+                          </button>
+                          <button onclick="saveStudyNote('${folder.id}','${activeNote.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu ghi chú</button>
+                        </div>
+                      </div>
+                    `}
+                  </div>
+                </div>
+              ` : `
+                <div class="space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300">
+                    <div>
+                      <div class="text-sm font-semibold text-slate-800">Upload tài liệu học tập (.txt, .md, .pdf, ảnh)</div>
+                      <div class="text-xs text-slate-500">Tự động tóm tắt nội dung chính và tạo bài trắc nghiệm / tự luận</div>
+                    </div>
+                    <label class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                      Chọn file
+                      <input type="file" accept=".txt,.md,.pdf,image/*" class="hidden" onchange="handleStudyFileUpload(event, '${folder.id}')" />
+                    </label>
+                  </div>
+
+                  ${folder.docs.length === 0 ? '<p class="text-sm text-slate-400 text-center py-4">Chưa có tài liệu nào trong thư mục này.</p>' : `
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                      <div class="md:col-span-4 space-y-1.5">
+                        ${folder.docs.map(d => `
+                          <div onclick="uiState.activeDocId='${d.id}'; uiState.activeQuiz=null; renderCurrentView();" class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${activeDoc?.id === d.id ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'}">
+                            <div class="min-w-0">
+                              <div class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(d.name)}</div>
+                              <div class="text-[11px] text-slate-500">${formatDateVN(d.uploadedAt)}</div>
+                            </div>
+                            <button onclick="event.stopPropagation(); deleteStudyDoc('${folder.id}','${d.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                          </div>
+                        `).join('')}
+                      </div>
+                      <div class="md:col-span-8 space-y-4">
+                        ${activeDoc ? `
+                          <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-100">
+                            <h4 class="text-xs font-bold text-blue-800 uppercase tracking-wider mb-1.5">Tóm tắt nội dung chính</h4>
+                            <p class="text-sm text-slate-800 whitespace-pre-line">${escapeHtml(activeDoc.summary)}</p>
+                          </div>
+                          <div class="flex flex-wrap gap-2">
+                            <button onclick="generateQuizFromText(${JSON.stringify(activeDoc.content || activeDoc.summary)})" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                              <i data-lucide="file-check-2" class="w-4 h-4"></i> Tạo bài trắc nghiệm & tự luận
+                            </button>
+                          </div>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              `}
+
+              <!-- Quiz Area -->
+              ${uiState.activeQuiz ? renderQuizBox() : ''}
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddStudyFolder() {
+      openModal('Thêm thư mục môn học', `
+        <form onsubmit="submitAddStudyFolder(event)" class="space-y-4">
+          <input id="newStudyFolderName" required placeholder="VD: Toán cao cấp, Marketing, Tiếng Nhật..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Tạo thư mục</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitAddStudyFolder(e) {
+      e.preventDefault();
+      const name = document.getElementById('newStudyFolderName').value.trim();
+      if (!name) return;
+      const f = { id: uid('sf'), name, notes: [], docs: [] };
+      state.studyFolders.push(f);
+      uiState.studyFolderId = f.id;
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã thêm thư mục môn học');
+    }
+    function deleteStudyFolder(id) {
+      askConfirm('Xoá thư mục môn học này cùng toàn bộ ghi chú và tài liệu bên trong?', () => {
+        state.studyFolders = state.studyFolders.filter(f => f.id !== id);
+        if (uiState.studyFolderId === id) uiState.studyFolderId = state.studyFolders[0]?.id || null;
+        saveData(); renderCurrentView(); showToast('Đã xoá thư mục');
+      });
+    }
+    function addStudyNote(folderId) {
+      const f = state.studyFolders.find(x => x.id === folderId);
+      if (!f) return;
+      const n = { id: uid('sn'), title: 'Ghi chú mới', content: '', updatedAt: selectedDate };
+      f.notes.unshift(n);
+      uiState.activeNoteId = n.id;
+      saveData(); renderCurrentView();
+    }
+    function saveStudyNote(folderId, noteId) {
+      const f = state.studyFolders.find(x => x.id === folderId);
+      const n = f?.notes.find(x => x.id === noteId);
+      if (!n) return;
+      n.title = document.getElementById('noteTitleInput').value.trim() || 'Không tiêu đề';
+      n.content = document.getElementById('noteContentInput').value;
+      n.updatedAt = getTodayISO();
+      saveData(); renderCurrentView(); showToast('Đã lưu ghi chú');
+    }
+    function deleteStudyNote(folderId, noteId) {
+      askConfirm('Xoá ghi chú này?', () => {
+        const f = state.studyFolders.find(x => x.id === folderId);
+        if (!f) return;
+        f.notes = f.notes.filter(x => x.id !== noteId);
+        if (uiState.activeNoteId === noteId) uiState.activeNoteId = f.notes[0]?.id || null;
+        saveData(); renderCurrentView();
+      });
+    }
+    function handleStudyFileUpload(e, folderId) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const f = state.studyFolders.find(x => x.id === folderId);
+      if (!f) return;
+
+      const isText = file.type.startsWith('text/') || file.name.endsWith('.md') || file.name.endsWith('.txt');
+      const reader = new FileReader();
+      reader.onload = () => {
+        let content = '';
+        let summary = '';
+        if (isText) {
+          content = String(reader.result || '');
+          const sentences = content.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.length > 10);
+          summary = sentences.slice(0, 4).map(s => '• ' + s).join('\n') || 'Tài liệu ngắn, không có nhiều câu để tóm tắt.';
+        } else {
+          content = `Nội dung tài liệu ${file.name}. Hãy ôn tập các khái niệm trọng tâm, định nghĩa chính và ứng dụng thực tiễn được nêu trong tệp đính kèm.`;
+          summary = `• Đã tải lên tệp: ${file.name} (${Math.round(file.size / 1024)} KB).\n• Gợi ý ôn tập: đọc kỹ các tiêu đề, từ khoá in đậm và ví dụ minh hoạ trong tài liệu.`;
+        }
+        const doc = { id: uid('sd'), name: file.name, content, summary, uploadedAt: selectedDate };
+        f.docs.unshift(doc);
+        uiState.activeDocId = doc.id;
+        uiState.studyTab = 'docs';
+        saveData(); renderCurrentView(); showToast('Đã upload & tóm tắt tài liệu');
+      };
+      if (isText) reader.readAsText(file);
+      else reader.readAsDataURL(file);
+    }
+    function deleteStudyDoc(folderId, docId) {
+      askConfirm('Xoá tài liệu này?', () => {
+        const f = state.studyFolders.find(x => x.id === folderId);
+        if (!f) return;
+        f.docs = f.docs.filter(x => x.id !== docId);
+        saveData(); renderCurrentView();
+      });
+    }
+    function generateQuizFromText(text) {
+      const clean = (text || '').trim();
+      if (!clean) return showToast('Chưa có nội dung để tạo bài kiểm tra', 'error');
+      const sentences = clean.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.length > 12);
+      const baseSentences = sentences.length >= 2 ? sentences : [clean, 'Ôn tập kiến thức trọng tâm và ví dụ minh hoạ'];
+      const mcqs = baseSentences.slice(0, 3).map((s, idx) => {
+        const words = s.split(' ').filter(w => w.length > 2);
+        const answer = words[Math.min(words.length - 1, idx + 1)] || words[0] || 'đáp án';
+        const blanked = s.replace(answer, '______');
+        return {
+          type: 'mcq',
+          question: `Điền từ thích hợp vào chỗ trống: "${blanked}"`,
+          options: [answer, 'không rõ', 'bỏ qua', 'khác'].sort(() => Math.random() - 0.5),
+          correct: answer
+        };
+      });
+      const essay = {
+        type: 'essay',
+        question: 'Tự luận: Tóm tắt ngắn gọn ý chính nhất bạn rút ra từ nội dung vừa học (tối thiểu 1 câu).',
+        correct: 'Câu trả lời có chứa từ khoá liên quan đến nội dung gốc'
+      };
+      uiState.activeQuiz = { questions: [...mcqs, essay], userAnswers: {}, graded: false };
+      renderCurrentView();
+      showToast('Đã tạo bài kiểm tra');
+    }
+    function renderQuizBox() {
+      const qz = uiState.activeQuiz;
+      if (!qz) return '';
+      let score = 0;
+      const mcqs = qz.questions.filter(q => q.type === 'mcq');
+      if (qz.graded) {
+        mcqs.forEach((q, i) => { if (qz.userAnswers[i] === q.correct) score++; });
+      }
+      return `
+        <div class="mt-6 pt-5 border-t border-slate-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-900 text-sm flex items-center gap-2"><i data-lucide="clipboard-check" class="w-4 h-4 text-green-600"></i> Bài kiểm tra thực hành</h4>
+            <button onclick="uiState.activeQuiz=null; renderCurrentView();" class="text-xs text-slate-500 hover:text-slate-900">Đóng</button>
+          </div>
+          ${qz.graded ? `
+            <div class="p-3 rounded-xl bg-green-50 border border-green-200 text-sm font-semibold text-green-800">
+              Kết quả trắc nghiệm: ${score}/${mcqs.length} câu đúng
+            </div>
+          ` : ''}
+          <div class="space-y-4">
+            ${qz.questions.map((q, idx) => q.type === 'mcq' ? `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="text-sm font-medium text-slate-900 mb-2">Câu ${idx + 1}: ${escapeHtml(q.question)}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${q.options.map(opt => {
+                    const checked = qz.userAnswers[idx] === opt;
+                    const highlight = qz.graded ? (opt === q.correct ? 'border-green-500 bg-green-50 text-green-800' : (checked ? 'border-red-400 bg-red-50 text-red-700' : 'border-slate-200 bg-white')) : (checked ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white');
+                    return `
+                      <label class="flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer ${highlight}">
+                        <input type="radio" name="q_${idx}" ${checked ? 'checked' : ''} onchange="uiState.activeQuiz.userAnswers[${idx}]=${JSON.stringify(opt)}" />
+                        <span>${escapeHtml(opt)}</span>
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="text-sm font-medium text-slate-900 mb-2">${escapeHtml(q.question)}</div>
+                <textarea rows="3" onchange="uiState.activeQuiz.userAnswers[${idx}]=this.value" placeholder="Nhập câu trả lời tự luận..." class="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-sm">${escapeHtml(qz.userAnswers[idx] || '')}</textarea>
+                ${qz.graded ? `<div class="mt-2 text-xs text-green-700 font-medium">Gợi ý chấm: ${escapeHtml(q.correct)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+          <button onclick="uiState.activeQuiz.graded=true; renderCurrentView();" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
+            Chấm bài
+          </button>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 7. MODULE: FOOD & MEAL PLANNER
+     *************************************************************************/
+    function renderFood() {
+      const foods = state.foodLogs[selectedDate] || [];
+      const totalCal = foods.reduce((s, x) => s + (Number(x.calories) || 0), 0);
+      const totalPrice = foods.reduce((s, x) => s + (Number(x.price) || 0), 0);
+      const monthKey = selectedDate.slice(0, 7);
+      const monthFoodTotal = Object.entries(state.foodLogs)
+        .filter(([d]) => d.startsWith(monthKey))
+        .reduce((s, [, list]) => s + list.reduce((ss, x) => ss + (Number(x.price) || 0), 0), 0);
+      const water = state.waterLogs[selectedDate] || 0;
+      const [yStr, mStr] = selectedDate.split('-');
+      const year = Number(yStr), monthIdx = Number(mStr) - 1;
+
+      return `
+        <div class="space-y-6">
+          <!-- Summary strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tổng calo (${formatDateVN(selectedDate)})</div>
+              <div class="text-xl font-bold text-green-700 mt-1">${totalCal} kcal</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tiền ăn hôm nay</div>
+              <div class="text-xl font-bold text-slate-900 mt-1">${formatMoney(totalPrice)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tổng tiền ăn Tháng ${Number(mStr)}/${year}</div>
+              <div class="text-xl font-bold text-blue-700 mt-1">${formatMoney(monthFoodTotal)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-500">Nước uống</div>
+                <div class="text-xl font-bold text-blue-600 mt-1">${water} ly</div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <button onclick="changeWater(1)" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">+1</button>
+                <button onclick="changeWater(-1)" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">-1</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Meal Log + Reminders -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900 text-sm">Bữa ăn ngày ${formatDateVN(selectedDate)}</h3>
+                <button onclick="openAddFoodModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Thêm món ăn
+                </button>
+              </div>
+              <div class="space-y-2.5">
+                ${foods.length === 0 ? '<p class="text-sm text-slate-400 text-center py-6">Chưa ghi nhận bữa ăn nào trong ngày này.</p>' : foods.map(f => `
+                  <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/40">
+                    ${f.image ? `<img src="${f.image}" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200" alt="${escapeHtml(f.name)}" />` : `<div class="w-14 h-14 rounded-xl bg-green-50 text-green-600 flex items-center justify-center shrink-0"><i data-lucide="utensils" class="w-5 h-5"></i></div>`}
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">${escapeHtml(f.meal)}</span>
+                        <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(f.name)}</span>
+                      </div>
+                      <div class="text-xs text-slate-600 mt-1">${f.calories} kcal • <span class="font-semibold">${formatMoney(f.price)}</span></div>
+                    </div>
+                    <button onclick="deleteFoodLog('${f.id}')" class="p-1.5 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-sm">Nhắc giờ ăn & nước</h3>
+                <button onclick="openAddFoodReminder()" class="text-xs font-semibold text-blue-600 hover:underline">+ Thêm</button>
+              </div>
+              <div class="space-y-2">
+                ${state.foodReminders.map(r => `
+                  <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 text-sm">
+                    <div>
+                      <div class="font-medium text-slate-800">${escapeHtml(r.label)}</div>
+                      <div class="text-xs text-blue-600 font-semibold">${escapeHtml(r.time)}</div>
+                    </div>
+                    <button onclick="deleteFoodReminder('${r.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Meal Planner (Week / Month Calendar) -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-sm">Thực đơn — Tháng ${Number(mStr)} / Năm ${year}</h3>
+                <p class="text-xs text-slate-500">Bấm vào từng ô ngày để lưu thực đơn Sáng / Trưa / Tối (tự động bảo toàn lịch sử các tháng cũ)</p>
+              </div>
+              <div class="flex bg-slate-100 p-1 rounded-xl">
+                <button onclick="uiState.mealPlannerMode='week'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.mealPlannerMode==='week' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tuần</button>
+                <button onclick="uiState.mealPlannerMode='month'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.mealPlannerMode==='month' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tháng</button>
+              </div>
+            </div>
+
+            ${uiState.mealPlannerMode === 'week' ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+                ${getWeekDates(selectedDate).map(iso => {
+                  const mp = state.mealPlanner[iso] || {};
+                  const active = iso === selectedDate;
+                  return `
+                    <div onclick="openMealPlannerModal('${iso}')" class="p-3 rounded-xl border cursor-pointer transition ${active ? 'border-blue-500 bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50'}">
+                      <div class="text-xs font-bold text-slate-900 mb-2">${formatDateVN(iso)}</div>
+                      <div class="space-y-1 text-[11px] text-slate-600">
+                        <div><strong class="text-slate-800">Sáng:</strong> ${escapeHtml(mp.sang || '—')}</div>
+                        <div><strong class="text-slate-800">Trưa:</strong> ${escapeHtml(mp.tru || '—')}</div>
+                        <div><strong class="text-slate-800">Tối:</strong> ${escapeHtml(mp.toi || '—')}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="overflow-x-auto">
+                <div class="min-w-[680px]">
+                  <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-500 mb-1.5">
+                    <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+                  </div>
+                  <div class="grid grid-cols-7 gap-1.5">
+                    ${getMonthMatrix(year, monthIdx).map(iso => {
+                      if (!iso) return `<div class="calendar-cell rounded-xl bg-slate-50/60 border border-slate-100"></div>`;
+                      const mp = state.mealPlanner[iso] || {};
+                      const dNum = Number(iso.split('-')[2]);
+                      const isSel = iso === selectedDate;
+                      return `
+                        <div onclick="openMealPlannerModal('${iso}')" class="calendar-cell p-2 rounded-xl border cursor-pointer transition ${isSel ? 'border-blue-500 bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50'}">
+                          <div class="text-xs font-bold ${isSel ? 'text-blue-700' : 'text-slate-800'} mb-1">${dNum}</div>
+                          <div class="space-y-0.5 text-[10px] leading-tight text-slate-600">
+                            ${mp.sang ? `<div class="truncate"><b class="text-green-700">S:</b> ${escapeHtml(mp.sang)}</div>` : ''}
+                            ${mp.tru ? `<div class="truncate"><b class="text-blue-700">Tr:</b> ${escapeHtml(mp.tru)}</div>` : ''}
+                            ${mp.toi ? `<div class="truncate"><b class="text-slate-800">T:</b> ${escapeHtml(mp.toi)}</div>` : ''}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function changeWater(delta) {
+      const cur = state.waterLogs[selectedDate] || 0;
+      state.waterLogs[selectedDate] = Math.max(0, cur + delta);
+      saveData(); renderCurrentView();
+    }
+    function openAddFoodModal() {
+      openModal(`Thêm bữa ăn — ${formatDateVN(selectedDate)}`, `
+        <form onsubmit="submitAddFood(event)" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-medium text-slate-600">Bữa ăn</label>
+              <select id="foodMeal" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <option>Sáng</option><option>Trưa</option><option>Tối</option><option>Phụ</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600">Tên món ăn</label>
+              <input id="foodName" required placeholder="VD: Phở bò tái" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-medium text-slate-600">Calo (kcal)</label>
+              <input id="foodCal" type="number" min="0" value="400" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600">Giá tiền (VNĐ)</label>
+              <input id="foodPrice" type="number" min="0" value="45000" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">Ảnh món ăn (tuỳ chọn)</label>
+            <input id="foodImage" type="file" accept="image/*" class="mt-1 w-full text-xs" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu bữa ăn</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+    }
+    function submitAddFood(e) {
+      e.preventDefault();
+      const meal = document.getElementById('foodMeal').value;
+      const name = document.getElementById('foodName').value.trim();
+      const calories = Number(document.getElementById('foodCal').value) || 0;
+      const price = Number(document.getElementById('foodPrice').value) || 0;
+      const file = document.getElementById('foodImage').files[0];
+      const push = (image) => {
+        if (!state.foodLogs[selectedDate]) state.foodLogs[selectedDate] = [];
+        state.foodLogs[selectedDate].push({ id: uid('fl'), meal, name, calories, price, image });
+        saveData(); closeModal(); renderCurrentView(); showToast('Đã thêm bữa ăn');
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => push(reader.result);
+        reader.readAsDataURL(file);
+      } else push('');
+    }
+    function deleteFoodLog(id) {
+      state.foodLogs[selectedDate] = (state.foodLogs[selectedDate] || []).filter(x => x.id !== id);
+      saveData(); renderCurrentView(); showToast('Đã xoá món ăn');
+    }
+    function openAddFoodReminder() {
+      openModal('Thêm nhắc giờ ăn / uống nước', `
+        <form onsubmit="submitAddFoodReminder(event)" class="space-y-3">
+          <input id="frTime" type="time" value="10:00" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="frLabel" required placeholder="VD: Uống 1 ly nước ấm" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddFoodReminder(e) {
+      e.preventDefault();
+      state.foodReminders.push({ id: uid('fr'), time: document.getElementById('frTime').value, label: document.getElementById('frLabel').value.trim() });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteFoodReminder(id) {
+      state.foodReminders = state.foodReminders.filter(r => r.id !== id);
+      saveData(); renderCurrentView();
+    }
+    function openMealPlannerModal(iso) {
+      const mp = state.mealPlanner[iso] || {};
+      openModal(`Thực đơn ngày ${formatDateVN(iso)}`, `
+        <form onsubmit="submitMealPlanner(event, '${iso}')" class="space-y-3">
+          <div><label class="text-xs font-medium text-slate-600">Bữa Sáng</label><input id="mpSang" value="${escapeHtml(mp.sang || '')}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="text-xs font-medium text-slate-600">Bữa Trưa</label><input id="mpTru" value="${escapeHtml(mp.tru || '')}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="text-xs font-medium text-slate-600">Bữa Tối</label><input id="mpToi" value="${escapeHtml(mp.toi || '')}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu thực đơn</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitMealPlanner(e, iso) {
+      e.preventDefault();
+      state.mealPlanner[iso] = {
+        sang: document.getElementById('mpSang').value.trim(),
+        tru: document.getElementById('mpTru').value.trim(),
+        toi: document.getElementById('mpToi').value.trim()
+      };
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã lưu thực đơn');
+    }
+
+    /*************************************************************************
+     * 8. MODULE: HEALTH & SELF-CARE
+     *************************************************************************/
+    function addDays(iso, days) {
+      const d = new Date(iso + 'T00:00:00');
+      d.setDate(d.getDate() + Number(days));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function renderHealth() {
+      const [yStr, mStr] = selectedDate.split('-');
+      const year = Number(yStr), monthIdx = Number(mStr) - 1;
+      const sortedWash = [...state.hairWashLogs].sort();
+      const lastWash = sortedWash.length ? sortedWash[sortedWash.length - 1] : null;
+      const interval = Number(state.hairWashInterval) || 3;
+      const nextWashDates = [];
+      if (lastWash) {
+        let cur = lastWash;
+        for (let i = 0; i < 8; i++) { cur = addDays(cur, interval); nextWashDates.push(cur); }
+      }
+      const nextWashSet = new Set(nextWashDates);
+
+      const lastCycle = [...state.periodCycles].sort((a, b) => a.start.localeCompare(b.start)).pop();
+      const nextPeriod = lastCycle ? addDays(lastCycle.start, state.periodCycleLength || 28) : null;
+
+      return `
+        <div class="space-y-6">
+          <!-- Daily care reminders -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-sm">Nhắc nhở chăm sóc hằng ngày (${formatDateVN(selectedDate)})</h3>
+                <p class="text-xs text-slate-500">Đi ngủ, skincare, đi tắm... Có thể thêm/xoá nhiều mục</p>
+              </div>
+              <button onclick="openAddHealthReminder()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm nhắc nhở</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${state.healthReminders.map(r => {
+                const done = !!state.healthDone[selectedDate]?.[r.id];
+                return `
+                  <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200 ${done ? 'bg-green-50/50 border-green-200' : 'bg-white'}">
+                    <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                      <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleHealthDone('${r.id}')" class="w-4 h-4 accent-green-600" />
+                      <div class="min-w-0">
+                        <div class="text-sm font-medium ${done ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${escapeHtml(r.label)}</div>
+                        <div class="text-xs text-blue-600 font-semibold">${escapeHtml(r.time)}</div>
+                      </div>
+                    </label>
+                    <button onclick="deleteHealthReminder('${r.id}')" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Hair wash & Face mask calendar -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-sm">Lịch Gội đầu & Đắp mặt nạ — Tháng ${Number(mStr)}/${year}</h3>
+                <p class="text-xs text-slate-500">Gội gần nhất: <strong>${lastWash ? formatDateVN(lastWash) : 'Chưa có'}</strong> • Dự kiến tiếp theo: <strong>${nextWashDates[0] ? formatDateVN(nextWashDates[0]) : 'Chưa có'}</strong> (chu kỳ ${interval} ngày)</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="toggleHairWash('${selectedDate}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${state.hairWashLogs.includes(selectedDate) ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 hover:bg-slate-50'}">
+                  ${state.hairWashLogs.includes(selectedDate) ? 'Đã gội hôm nay' : 'Đánh dấu gội đầu'}
+                </button>
+                <button onclick="toggleMaskDone('${selectedDate}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${state.maskLogs.includes(selectedDate) ? 'bg-green-600 text-white border-green-600' : 'border-slate-200 hover:bg-slate-50'}">
+                  ${state.maskLogs.includes(selectedDate) ? 'Đã đắp mặt nạ' : 'Đánh dấu đắp mặt nạ'}
+                </button>
+                <button onclick="toggleMaskPlan('${selectedDate}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-green-300 text-green-700 hover:bg-green-50">
+                  Lên lịch đắp mặt nạ
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-500 mb-1.5">
+              <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5">
+              ${getMonthMatrix(year, monthIdx).map(iso => {
+                if (!iso) return `<div class="h-16 rounded-xl bg-slate-50/50"></div>`;
+                const dNum = Number(iso.split('-')[2]);
+                const washed = state.hairWashLogs.includes(iso);
+                const nextWash = nextWashSet.has(iso) && !washed;
+                const masked = state.maskLogs.includes(iso);
+                const maskPlan = state.maskPlanned.includes(iso) && !masked;
+                const isSel = iso === selectedDate;
+                return `
+                  <div onclick="setSelectedDate('${iso}')" class="h-16 p-1.5 rounded-xl border cursor-pointer flex flex-col justify-between ${isSel ? 'border-blue-500 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'}">
+                    <div class="text-xs font-bold text-slate-800">${dNum}</div>
+                    <div class="flex flex-wrap gap-1">
+                      ${washed ? '<span class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-semibold">Gội</span>' : ''}
+                      ${nextWash ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-semibold">Dự gội</span>' : ''}
+                      ${masked ? '<span class="px-1.5 py-0.5 rounded bg-green-600 text-white text-[9px] font-semibold">Nạ</span>' : ''}
+                      ${maskPlan ? '<span class="px-1.5 py-0.5 rounded bg-green-100 text-green-700 text-[9px] font-semibold">Kế nạ</span>' : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Period Cycle Tracker -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-sm">Theo dõi chu kỳ kinh nguyệt</h3>
+                <p class="text-xs text-slate-500">Dự đoán kỳ tiếp theo: <strong class="text-blue-700">${nextPeriod ? formatDateVN(nextPeriod) : 'Chưa có dữ liệu'}</strong> (chu kỳ ${state.periodCycleLength} ngày)</p>
+              </div>
+              <button onclick="openAddPeriodModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Ghi nhận kỳ</button>
+            </div>
+            <div class="space-y-2">
+              ${state.periodCycles.length === 0 ? '<p class="text-sm text-slate-400">Chưa có lịch sử chu kỳ.</p>' : state.periodCycles.map(c => `
+                <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200 text-sm">
+                  <div>
+                    <div class="font-semibold text-slate-900">${formatDateVN(c.start)} — ${formatDateVN(c.end)}</div>
+                    <div class="text-xs text-slate-500">${escapeHtml(c.note || '')}</div>
+                  </div>
+                  <button onclick="deletePeriodCycle('${c.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleHealthDone(id) {
+      if (!state.healthDone[selectedDate]) state.healthDone[selectedDate] = {};
+      state.healthDone[selectedDate][id] = !state.healthDone[selectedDate][id];
+      saveData(); renderCurrentView();
+    }
+    function openAddHealthReminder() {
+      openModal('Thêm nhắc nhở chăm sóc', `
+        <form onsubmit="submitAddHealthReminder(event)" class="space-y-3">
+          <input id="hrTime" type="time" value="21:30" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="hrLabel" required placeholder="VD: Dưỡng môi, uống vitamin..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddHealthReminder(e) {
+      e.preventDefault();
+      state.healthReminders.push({ id: uid('hr'), time: document.getElementById('hrTime').value, label: document.getElementById('hrLabel').value.trim() });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteHealthReminder(id) {
+      state.healthReminders = state.healthReminders.filter(r => r.id !== id);
+      saveData(); renderCurrentView();
+    }
+    function toggleHairWash(iso) {
+      if (state.hairWashLogs.includes(iso)) state.hairWashLogs = state.hairWashLogs.filter(d => d !== iso);
+      else state.hairWashLogs.push(iso);
+      saveData(); renderCurrentView();
+    }
+    function toggleMaskDone(iso) {
+      if (state.maskLogs.includes(iso)) state.maskLogs = state.maskLogs.filter(d => d !== iso);
+      else state.maskLogs.push(iso);
+      saveData(); renderCurrentView();
+    }
+    function toggleMaskPlan(iso) {
+      if (state.maskPlanned.includes(iso)) state.maskPlanned = state.maskPlanned.filter(d => d !== iso);
+      else state.maskPlanned.push(iso);
+      saveData(); renderCurrentView();
+    }
+    function openAddPeriodModal() {
+      openModal('Ghi nhận chu kỳ kinh nguyệt', `
+        <form onsubmit="submitAddPeriod(event)" class="space-y-3">
+          <div><label class="text-xs text-slate-600">Ngày bắt đầu</label><input id="pcStart" type="date" value="${selectedDate}" required class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="text-xs text-slate-600">Ngày kết thúc</label><input id="pcEnd" type="date" value="${addDays(selectedDate, 4)}" required class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="text-xs text-slate-600">Ghi chú</label><input id="pcNote" placeholder="Tình trạng cơ thể..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddPeriod(e) {
+      e.preventDefault();
+      state.periodCycles.push({ id: uid('pc'), start: document.getElementById('pcStart').value, end: document.getElementById('pcEnd').value, note: document.getElementById('pcNote').value.trim() });
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã lưu chu kỳ');
+    }
+    function deletePeriodCycle(id) {
+      state.periodCycles = state.periodCycles.filter(c => c.id !== id);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 9. MODULE: FINANCE (Chi tiêu)
+     *************************************************************************/
+    const TX_CATEGORIES = ['Tất cả', 'Ăn uống', 'Học tập', 'Mua sắm', 'Di chuyển', 'Sức khỏe', 'Thu nhập', 'Khác'];
+
+    function renderFinance() {
+      const mFilter = uiState.financeMonthFilter || selectedDate.slice(0, 7);
+      const filtered = state.transactions
+        .filter(t => !mFilter || t.date.startsWith(mFilter))
+        .filter(t => uiState.financeCategoryFilter === 'Tất cả' || t.category === uiState.financeCategoryFilter)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const totalIncome = filtered.filter(t => t.type === 'income').reduce((s, x) => s + Number(x.amount), 0);
+      const totalExpense = filtered.filter(t => t.type === 'expense').reduce((s, x) => s + Number(x.amount), 0);
+      const balance = totalIncome - totalExpense;
+      const ratio = totalIncome > 0 ? Math.min(100, Math.round((totalExpense / totalIncome) * 100)) : 0;
+
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tổng thu nhập</div>
+              <div class="text-2xl font-bold text-green-600 mt-1">${formatMoney(totalIncome)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tổng chi tiêu</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${formatMoney(totalExpense)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Số dư ròng</div>
+              <div class="text-2xl font-bold ${balance >= 0 ? 'text-blue-600' : 'text-red-600'} mt-1">${formatMoney(balance)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-4">
+            <div class="flex justify-between text-xs font-medium text-slate-600 mb-1.5">
+              <span>Tỷ lệ chi / thu</span><span>${ratio}%</span>
+            </div>
+            <div class="w-full h-2.5 bg-green-100 rounded-full overflow-hidden">
+              <div class="h-full bg-blue-600 rounded-full transition-all" style="width:${ratio}%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="month" value="${mFilter}" onchange="uiState.financeMonthFilter=this.value; renderCurrentView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium" />
+                <select onchange="uiState.financeCategoryFilter=this.value; renderCurrentView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium">
+                  ${TX_CATEGORIES.map(c => `<option ${uiState.financeCategoryFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <button onclick="openAddTxModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ Thêm khoản mục</button>
+            </div>
+
+            <div class="space-y-2">
+              ${filtered.length === 0 ? '<p class="text-sm text-slate-400 text-center py-6">Chưa có giao dịch phù hợp.</p>' : filtered.map(t => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(t.name)}</div>
+                    <div class="text-xs text-slate-500">${formatDateVN(t.date)} • <span class="font-medium text-slate-700">${escapeHtml(t.category)}</span></div>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <span class="font-bold text-sm ${t.type === 'income' ? 'text-green-600' : 'text-slate-900'}">${t.type === 'income' ? '+' : '-'}${formatMoney(t.amount)}</span>
+                    <button onclick="deleteTx('${t.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddTxModal() {
+      openModal('Thêm khoản thu / chi', `
+        <form onsubmit="submitAddTx(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <select id="txType" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+              <option value="expense">Chi tiêu</option><option value="income">Thu nhập</option>
+            </select>
+            <input id="txDate" type="date" value="${selectedDate}" required class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <input id="txName" required placeholder="Tên khoản mục..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="txAmount" type="number" min="0" required placeholder="Số tiền (VNĐ)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <select id="txCategory" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+              ${TX_CATEGORIES.filter(c => c !== 'Tất cả').map(c => `<option>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitAddTx(e) {
+      e.preventDefault();
+      state.transactions.push({
+        id: uid('tx'),
+        type: document.getElementById('txType').value,
+        date: document.getElementById('txDate').value,
+        name: document.getElementById('txName').value.trim(),
+        amount: Number(document.getElementById('txAmount').value) || 0,
+        category: document.getElementById('txCategory').value
+      });
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã thêm khoản mục');
+    }
+    function deleteTx(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveData(); renderCurrentView(); showToast('Đã xoá khoản mục');
+    }
+
+    /*************************************************************************
+     * 10. MODULE: MOMENTS (Locket)
+     *************************************************************************/
+    function renderMoments() {
+      const sorted = [...state.moments].sort((a, b) => b.date.localeCompare(a.date));
+      return `
+        <div class="space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Khoảnh khắc hằng ngày</h3>
+              <p class="text-xs text-slate-500">Lưu ảnh gắn với ngày ${formatDateVN(selectedDate)}</p>
+            </div>
+            <button onclick="openAddMomentModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-4 h-4"></i> Đăng khoảnh khắc
+            </button>
+          </div>
+
+          ${sorted.length === 0 ? `
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center text-sm text-slate-500">
+              Chưa có khoảnh khắc nào. Hãy upload bức ảnh đầu tiên của bạn.
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${sorted.map(m => `
+                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+                  <img src="${m.image}" class="w-full aspect-square object-cover bg-slate-100" alt="${escapeHtml(m.caption)}" />
+                  <div class="p-3.5 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-slate-900">${escapeHtml(m.caption || 'Khoảnh khắc đẹp')}</div>
+                      <div class="text-xs text-slate-500 mt-0.5">${formatDateVN(m.date)}</div>
+                    </div>
+                    <button onclick="deleteMoment('${m.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+    function openAddMomentModal() {
+      openModal('Đăng khoảnh khắc mới', `
+        <form onsubmit="submitAddMoment(event)" class="space-y-3">
+          <input id="momentFile" type="file" accept="image/*" capture="environment" required class="w-full text-xs" />
+          <input id="momentCaption" placeholder="Chú thích ngắn..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="momentDate" type="date" value="${selectedDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Đăng ảnh</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitAddMoment(e) {
+      e.preventDefault();
+      const file = document.getElementById('momentFile').files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.moments.unshift({
+          id: uid('mm'),
+          image: reader.result,
+          caption: document.getElementById('momentCaption').value.trim(),
+          date: document.getElementById('momentDate').value
+        });
+        saveData(); closeModal(); renderCurrentView(); showToast('Đã lưu khoảnh khắc');
+      };
+      reader.readAsDataURL(file);
+    }
+    function deleteMoment(id) {
+      askConfirm('Xoá ảnh khoảnh khắc này?', () => {
+        state.moments = state.moments.filter(m => m.id !== id);
+        saveData(); renderCurrentView();
+      });
+    }
+
+    /*************************************************************************
+     * 11. MODULE: INVESTMENTS (Locked)
+     *************************************************************************/
+    function renderInvest() {
+      const total = state.investments.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const today = getTodayISO();
+      const soonDate = addDays(today, 30);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs text-slate-500">Tổng tài sản tiết kiệm & đầu tư</div>
+              <div class="text-2xl font-bold text-green-700 mt-0.5">${formatMoney(total)}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openAddInvestModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ Thêm khoản</button>
+              <button onclick="lockModule('invest')" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Khoá mục này
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.investments.map(inv => {
+              const isDueSoon = inv.dueDate && inv.dueDate >= today && inv.dueDate <= soonDate;
+              return `
+                <div class="bg-white border ${isDueSoon ? 'border-blue-500 ring-1 ring-blue-200' : 'border-slate-200'} rounded-2xl p-4 space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(inv.category)}</span>
+                      ${isDueSoon ? '<span class="ml-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-600 text-white">Sắp đến hạn</span>' : ''}
+                      <h4 class="font-bold text-slate-900 mt-1.5">${escapeHtml(inv.name)}</h4>
+                    </div>
+                    <button onclick="deleteInvest('${inv.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                  <div class="text-xl font-bold text-green-700">${formatMoney(inv.amount)}</div>
+                  <div class="text-xs text-slate-600 space-y-0.5">
+                    <div>Lãi suất / lợi suất: <strong>${escapeHtml(inv.rate || '—')}</strong></div>
+                    <div>Ngày gửi: ${inv.startDate ? formatDateVN(inv.startDate) : '—'} • Đến hạn: <strong>${inv.dueDate ? formatDateVN(inv.dueDate) : 'Linh hoạt'}</strong></div>
+                    ${inv.note ? `<div class="text-slate-500">${escapeHtml(inv.note)}</div>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function openAddInvestModal() {
+      openModal('Thêm khoản tiết kiệm / đầu tư', `
+        <form onsubmit="submitAddInvest(event)" class="space-y-3">
+          <select id="invCat" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            <option>Tiết kiệm ngân hàng</option><option>Chứng khoán</option><option>Vàng / Quỹ</option><option>Khác</option>
+          </select>
+          <input id="invName" required placeholder="Tên khoản đầu tư / ngân hàng..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="invAmount" type="number" min="0" required placeholder="Số tiền (VNĐ)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input id="invRate" placeholder="Lãi suất (VD: 5%/năm)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs text-slate-500">Ngày bắt đầu</label><input id="invStart" type="date" value="${selectedDate}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+            <div><label class="text-xs text-slate-500">Ngày đến hạn</label><input id="invDue" type="date" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          </div>
+          <input id="invNote" placeholder="Ghi chú thêm..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitAddInvest(e) {
+      e.preventDefault();
+      state.investments.push({
+        id: uid('inv'),
+        category: document.getElementById('invCat').value,
+        name: document.getElementById('invName').value.trim(),
+        amount: Number(document.getElementById('invAmount').value) || 0,
+        rate: document.getElementById('invRate').value.trim(),
+        startDate: document.getElementById('invStart').value,
+        dueDate: document.getElementById('invDue').value,
+        note: document.getElementById('invNote').value.trim()
+      });
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã thêm khoản đầu tư');
+    }
+    function deleteInvest(id) {
+      askConfirm('Xoá khoản đầu tư này?', () => {
+        state.investments = state.investments.filter(x => x.id !== id);
+        saveData(); renderCurrentView();
+      });
+    }
+
+    /*************************************************************************
+     * 12. MODULE: HABIT TRACKER (Week / Month / Year)
+     *************************************************************************/
+    function renderHabits() {
+      const [yStr, mStr] = selectedDate.split('-');
+      const year = Number(yStr), monthIdx = Number(mStr) - 1;
+      const days = uiState.habitMode === 'week' ? getWeekDates(selectedDate) : getMonthMatrix(year, monthIdx).filter(Boolean);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+              <button onclick="uiState.habitMode='week'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.habitMode==='week' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tuần</button>
+              <button onclick="uiState.habitMode='month'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.habitMode==='month' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tháng</button>
+              <button onclick="uiState.habitMode='year'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${uiState.habitMode==='year' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tổng kết 1 năm</button>
+            </div>
+            <button onclick="openAddHabitModal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm thói quen</button>
+          </div>
+
+          ${uiState.habitMode === 'year' ? `
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <h3 class="font-bold text-slate-900 text-sm mb-4">Tổng kết thói quen năm ${year}</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                ${Array.from({ length: 12 }, (_, m) => {
+                  const mk = `${year}-${String(m + 1).padStart(2, '0')}`;
+                  let doneCount = 0;
+                  Object.entries(state.habitLogs).forEach(([d, map]) => {
+                    if (d.startsWith(mk)) doneCount += Object.values(map).filter(Boolean).length;
+                  });
+                  return `
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                      <div class="text-xs font-bold text-slate-700">Tháng ${m + 1}</div>
+                      <div class="text-lg font-bold text-green-600 mt-1">${doneCount} lượt</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : `
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[600px]">
+                <thead>
+                  <tr class="border-b border-slate-200">
+                    <th class="py-2 pr-4 text-xs font-bold text-slate-600 sticky left-0 bg-white">Thói quen</th>
+                    ${days.map(d => `<th class="py-2 px-1 text-center text-[11px] font-semibold ${d === selectedDate ? 'text-blue-600' : 'text-slate-500'}">${Number(d.split('-')[2])}</th>`).join('')}
+                    <th class="py-2 pl-2"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.habits.map(h => `
+                    <tr class="border-b border-slate-100">
+                      <td class="py-2.5 pr-4 text-sm font-medium text-slate-800 sticky left-0 bg-white whitespace-nowrap">${escapeHtml(h.name)}</td>
+                      ${days.map(d => {
+                        const checked = !!state.habitLogs[d]?.[h.id];
+                        return `
+                          <td class="py-2 px-1 text-center">
+                            <button onclick="toggleHabit('${h.id}','${d}')" class="w-6 h-6 rounded-md border text-[10px] font-bold transition ${checked ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-slate-200 hover:border-blue-400'}">
+                              ${checked ? '✓' : ''}
+                            </button>
+                          </td>
+                        `;
+                      }).join('')}
+                      <td class="py-2 pl-2 text-right">
+                        <button onclick="deleteHabit('${h.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+    function toggleHabit(hid, iso) {
+      if (!state.habitLogs[iso]) state.habitLogs[iso] = {};
+      state.habitLogs[iso][hid] = !state.habitLogs[iso][hid];
+      saveData(); renderCurrentView();
+    }
+    function openAddHabitModal() {
+      openModal('Thêm thói quen mới', `
+        <form onsubmit="submitAddHabit(event)" class="space-y-3">
+          <input id="hbName" required placeholder="VD: Ngủ trước 23h, Học từ vựng..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddHabit(e) {
+      e.preventDefault();
+      state.habits.push({ id: uid('hb'), name: document.getElementById('hbName').value.trim(), color: '#16A34A' });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteHabit(id) {
+      askConfirm('Xoá thói quen này?', () => {
+        state.habits = state.habits.filter(h => h.id !== id);
+        saveData(); renderCurrentView();
+      });
+    }
+
+    /*************************************************************************
+     * 13. MODULE: INVENTORY (Tồn kho)
+     *************************************************************************/
+    function renderInventory() {
+      const cat = state.inventoryCategories.find(c => c.id === uiState.inventoryCatId) || state.inventoryCategories[0] || null;
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 h-fit">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-slate-900">Phân loại tồn kho</h3>
+              <button onclick="openAddInvCat()" class="p-1.5 rounded-lg bg-blue-600 text-white"><i data-lucide="plus" class="w-4 h-4"></i></button>
+            </div>
+            <div class="space-y-1">
+              ${state.inventoryCategories.map(c => `
+                <div onclick="uiState.inventoryCatId='${c.id}'; renderCurrentView();" class="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-sm ${cat?.id === c.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-slate-50 text-slate-700'}">
+                  <span class="truncate">${escapeHtml(c.name)}</span>
+                  <button onclick="event.stopPropagation(); deleteInvCat('${c.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="lg:col-span-9 bg-white border border-slate-200 rounded-2xl p-5">
+            ${!cat ? '<p class="text-sm text-slate-400 text-center py-6">Hãy tạo một phân loại.</p>' : `
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">${escapeHtml(cat.name)}</h3>
+                <button onclick="openAddInvItem('${cat.id}')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm món</button>
+              </div>
+              <div class="space-y-2.5">
+                ${cat.items.map(item => `
+                  <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${item.qty <= item.minQty ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200'}">
+                    <div>
+                      <div class="font-semibold text-sm text-slate-900">${escapeHtml(item.name)} ${item.qty <= item.minQty ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-600 text-white">Sắp hết</span>' : ''}</div>
+                      <div class="text-xs text-slate-500">${escapeHtml(item.note || '')}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button onclick="changeInvQty('${cat.id}','${item.id}',-1)" class="w-7 h-7 rounded-lg border border-slate-200 font-bold">-</button>
+                      <span class="w-8 text-center font-bold text-sm">${item.qty}</span>
+                      <button onclick="changeInvQty('${cat.id}','${item.id}',1)" class="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold">+</button>
+                      <button onclick="deleteInvItem('${cat.id}','${item.id}')" class="ml-2 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+    function openAddInvCat() {
+      openModal('Thêm phân loại tồn kho', `
+        <form onsubmit="submitAddInvCat(event)" class="space-y-3">
+          <input id="icName" required placeholder="VD: Mỹ phẩm, Thực phẩm khô..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Tạo</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddInvCat(e) {
+      e.preventDefault();
+      const c = { id: uid('ic'), name: document.getElementById('icName').value.trim(), items: [] };
+      state.inventoryCategories.push(c); uiState.inventoryCatId = c.id;
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteInvCat(id) {
+      askConfirm('Xoá phân loại này?', () => {
+        state.inventoryCategories = state.inventoryCategories.filter(c => c.id !== id);
+        if (uiState.inventoryCatId === id) uiState.inventoryCatId = state.inventoryCategories[0]?.id || null;
+        saveData(); renderCurrentView();
+      });
+    }
+    function openAddInvItem(catId) {
+      openModal('Thêm món vào tồn kho', `
+        <form onsubmit="submitAddInvItem(event,'${catId}')" class="space-y-3">
+          <input id="iiName" required placeholder="Tên sản phẩm..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="iiQty" type="number" min="0" value="1" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input id="iiMin" type="number" min="0" value="1" placeholder="Cảnh báo khi <=" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <input id="iiNote" placeholder="HSD / nơi cất giữ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddInvItem(e, catId) {
+      e.preventDefault();
+      const c = state.inventoryCategories.find(x => x.id === catId);
+      if (!c) return;
+      c.items.push({ id: uid('ii'), name: document.getElementById('iiName').value.trim(), qty: Number(document.getElementById('iiQty').value) || 0, minQty: Number(document.getElementById('iiMin').value) || 1, note: document.getElementById('iiNote').value.trim() });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function changeInvQty(catId, itemId, delta) {
+      const it = state.inventoryCategories.find(c => c.id === catId)?.items.find(i => i.id === itemId);
+      if (!it) return;
+      it.qty = Math.max(0, it.qty + delta);
+      saveData(); renderCurrentView();
+    }
+    function deleteInvItem(catId, itemId) {
+      const c = state.inventoryCategories.find(x => x.id === catId);
+      if (!c) return;
+      c.items = c.items.filter(i => i.id !== itemId);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 14. MODULE: PLANS (Week / Month / Year)
+     *************************************************************************/
+    function renderPlans() {
+      const mode = uiState.planMode;
+      const key = mode === 'week' ? getWeekKey(selectedDate) : mode === 'month' ? selectedDate.slice(0, 7) : selectedDate.slice(0, 4);
+      const list = (state.plans[mode] || []).filter(p => p.periodKey === key);
+      const label = mode === 'week' ? `Tuần từ ${formatDateVN(key)}` : mode === 'month' ? `Tháng ${key.split('-')[1]}/${key.split('-')[0]}` : `Năm ${key}`;
+
+      return `
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+              <button onclick="uiState.planMode='week'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${mode==='week' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tuần</button>
+              <button onclick="uiState.planMode='month'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${mode==='month' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Tháng</button>
+              <button onclick="uiState.planMode='year'; renderCurrentView();" class="px-3 py-1.5 text-xs font-semibold rounded-lg ${mode==='year' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Năm</button>
+            </div>
+            <div class="text-sm font-bold text-slate-800">${label}</div>
+          </div>
+
+          <form onsubmit="submitAddPlan(event,'${mode}','${key}')" class="flex gap-2">
+            <input id="newPlanText" required placeholder="Nhập kế hoạch / dự định..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">Thêm</button>
+          </form>
+
+          <div class="space-y-2">
+            ${list.length === 0 ? '<p class="text-sm text-slate-400 text-center py-4">Chưa có kế hoạch cho mốc thời gian này.</p>' : list.map(p => `
+              <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200">
+                <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                  <input type="checkbox" ${p.done ? 'checked' : ''} onchange="togglePlan('${mode}','${p.id}')" class="w-4 h-4 accent-green-600" />
+                  <span class="text-sm ${p.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(p.text)}</span>
+                </label>
+                <button onclick="deletePlan('${mode}','${p.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function submitAddPlan(e, mode, key) {
+      e.preventDefault();
+      state.plans[mode].push({ id: uid('pl'), periodKey: key, text: document.getElementById('newPlanText').value.trim(), done: false });
+      saveData(); renderCurrentView();
+    }
+    function togglePlan(mode, id) {
+      const p = state.plans[mode].find(x => x.id === id);
+      if (p) p.done = !p.done;
+      saveData(); renderCurrentView();
+    }
+    function deletePlan(mode, id) {
+      state.plans[mode] = state.plans[mode].filter(x => x.id !== id);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 15. MODULE: ACCOUNTS & PASSWORDS (Locked)
+     *************************************************************************/
+    function renderAccounts() {
+      const folder = state.accountFolders.find(f => f.id === uiState.accountFolderId) || state.accountFolders[0] || null;
+      return `
+        <div class="space-y-4">
+          <div class="flex justify-end">
+            <button onclick="lockModule('accounts')" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i> Khoá mục này
+            </button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 h-fit">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-sm text-slate-900">Thư mục</h3>
+                <button onclick="openAddAccFolder()" class="p-1.5 rounded-lg bg-blue-600 text-white"><i data-lucide="folder-plus" class="w-4 h-4"></i></button>
+              </div>
+              <div class="space-y-1">
+                ${state.accountFolders.map(f => `
+                  <div onclick="uiState.accountFolderId='${f.id}'; renderCurrentView();" class="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-sm ${folder?.id === f.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-slate-50 text-slate-700'}">
+                    <span class="truncate">${escapeHtml(f.name)}</span>
+                    <button onclick="event.stopPropagation(); deleteAccFolder('${f.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="lg:col-span-9 bg-white border border-slate-200 rounded-2xl p-5">
+              ${!folder ? '<p class="text-sm text-slate-400 text-center py-6">Hãy tạo thư mục.</p>' : `
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-bold text-slate-900">${escapeHtml(folder.name)}</h3>
+                  <button onclick="openAddAccount('${folder.id}')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm tài khoản</button>
+                </div>
+                <div class="space-y-3">
+                  ${folder.accounts.map(a => {
+                    const shown = !!uiState.showPasswords[a.id];
+                    return `
+                      <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                          <div class="font-bold text-sm text-slate-900">${escapeHtml(a.platform)}</div>
+                          <button onclick="deleteAccount('${folder.id}','${a.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                        <div class="text-xs text-slate-600 flex items-center gap-2">
+                          <span>Tài khoản: <strong class="text-slate-900">${escapeHtml(a.username)}</strong></span>
+                          <button onclick="copyText(${JSON.stringify(a.username)})" class="text-blue-600 hover:underline">Copy</button>
+                        </div>
+                        <div class="text-xs text-slate-600 flex items-center gap-2">
+                          <span>Mật khẩu: <strong class="font-mono text-slate-900">${shown ? escapeHtml(a.password) : '••••••••••'}</strong></span>
+                          <button onclick="uiState.showPasswords['${a.id}']=!uiState.showPasswords['${a.id}']; renderCurrentView();" class="text-slate-500 hover:text-slate-900">${shown ? 'Ẩn' : 'Hiện'}</button>
+                          <button onclick="copyText(${JSON.stringify(a.password)})" class="text-blue-600 hover:underline">Copy</button>
+                        </div>
+                        ${a.note ? `<div class="text-xs text-slate-500">${escapeHtml(a.note)}</div>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function openAddAccFolder() {
+      openModal('Thêm thư mục tài khoản', `
+        <form onsubmit="submitAddAccFolder(event)" class="space-y-3">
+          <input id="afName" required placeholder="VD: Công việc, Mua sắm..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Tạo</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddAccFolder(e) {
+      e.preventDefault();
+      const f = { id: uid('af'), name: document.getElementById('afName').value.trim(), accounts: [] };
+      state.accountFolders.push(f); uiState.accountFolderId = f.id;
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteAccFolder(id) {
+      askConfirm('Xoá thư mục tài khoản này?', () => {
+        state.accountFolders = state.accountFolders.filter(f => f.id !== id);
+        if (uiState.accountFolderId === id) uiState.accountFolderId = state.accountFolders[0]?.id || null;
+        saveData(); renderCurrentView();
+      });
+    }
+    function openAddAccount(folderId) {
+      openModal('Thêm tài khoản', `
+        <form onsubmit="submitAddAccount(event,'${folderId}')" class="space-y-3">
+          <input id="acPlat" required placeholder="Nền tảng (VD: Facebook, Gmail...)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="acUser" required placeholder="Tên đăng nhập / Email" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="acPass" required placeholder="Mật khẩu" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="acNote" placeholder="Ghi chú" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddAccount(e, folderId) {
+      e.preventDefault();
+      const f = state.accountFolders.find(x => x.id === folderId);
+      if (!f) return;
+      f.accounts.push({ id: uid('ac'), platform: document.getElementById('acPlat').value.trim(), username: document.getElementById('acUser').value.trim(), password: document.getElementById('acPass').value, note: document.getElementById('acNote').value.trim() });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteAccount(folderId, accId) {
+      const f = state.accountFolders.find(x => x.id === folderId);
+      if (!f) return;
+      f.accounts = f.accounts.filter(a => a.id !== accId);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 16. MODULE: SHOPPING LIST
+     *************************************************************************/
+    function renderShopping() {
+      const totalBudget = state.shoppingList.reduce((s, x) => s + Number(x.price || 0), 0);
+      const pendingBudget = state.shoppingList.filter(x => !x.bought).reduce((s, x) => s + Number(x.price || 0), 0);
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tổng dự toán mua sắm</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${formatMoney(totalBudget)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Còn cần chi (chưa mua)</div>
+              <div class="text-2xl font-bold text-blue-600 mt-1">${formatMoney(pendingBudget)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900">Danh sách cần mua</h3>
+              <button onclick="openAddShoppingModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm món</button>
+            </div>
+            <div class="space-y-2">
+              ${state.shoppingList.map(s => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200">
+                  <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" ${s.bought ? 'checked' : ''} onchange="toggleShop('${s.id}')" class="w-4 h-4 accent-green-600" />
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold ${s.bought ? 'line-through text-slate-400' : 'text-slate-900'} truncate">${escapeHtml(s.name)}</div>
+                      <div class="text-xs text-slate-500">${escapeHtml(s.category)} • Ưu tiên: ${escapeHtml(s.priority)}</div>
+                    </div>
+                  </label>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <span class="font-bold text-sm text-slate-800">${formatMoney(s.price)}</span>
+                    <button onclick="deleteShop('${s.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function openAddShoppingModal() {
+      openModal('Thêm món cần mua', `
+        <form onsubmit="submitAddShop(event)" class="space-y-3">
+          <input id="shName" required placeholder="Tên món đồ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="shCat" placeholder="Danh mục" value="Khác" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <input id="shPrice" type="number" min="0" placeholder="Giá dự kiến" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <select id="shPri" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"><option>Cao</option><option selected>Trung bình</option><option>Thấp</option></select>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddShop(e) {
+      e.preventDefault();
+      state.shoppingList.push({ id: uid('sh'), name: document.getElementById('shName').value.trim(), category: document.getElementById('shCat').value.trim(), price: Number(document.getElementById('shPrice').value) || 0, priority: document.getElementById('shPri').value, bought: false });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function toggleShop(id) {
+      const s = state.shoppingList.find(x => x.id === id);
+      if (s) s.bought = !s.bought;
+      saveData(); renderCurrentView();
+    }
+    function deleteShop(id) {
+      state.shoppingList = state.shoppingList.filter(x => x.id !== id);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 17. MODULE: YOUTUBE LIBRARY
+     *************************************************************************/
+    function extractYoutubeId(url) {
+      const m = (url || '').match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+    function renderYoutube() {
+      const cat = state.youtubeCategories.find(c => c.id === uiState.ytCategoryId) || state.youtubeCategories[0] || null;
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 h-fit">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-slate-900">Phân loại</h3>
+              <button onclick="openAddYtCat()" class="p-1.5 rounded-lg bg-blue-600 text-white"><i data-lucide="plus" class="w-4 h-4"></i></button>
+            </div>
+            <div class="space-y-1">
+              ${state.youtubeCategories.map(c => `
+                <div onclick="uiState.ytCategoryId='${c.id}'; renderCurrentView();" class="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-sm ${cat?.id === c.id ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-slate-50 text-slate-700'}">
+                  <span class="truncate">${escapeHtml(c.name)}</span>
+                  <button onclick="event.stopPropagation(); deleteYtCat('${c.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="lg:col-span-9 bg-white border border-slate-200 rounded-2xl p-5">
+            ${!cat ? '<p class="text-sm text-slate-400 text-center py-6">Hãy tạo một phân loại.</p>' : `
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">${escapeHtml(cat.name)}</h3>
+                <button onclick="openAddYtVideo('${cat.id}')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm link YouTube</button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${cat.videos.length === 0 ? '<p class="text-sm text-slate-400 col-span-full py-4 text-center">Chưa có video nào.</p>' : cat.videos.map(v => `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                    ${v.videoId ? `<iframe class="w-full aspect-video" src="https://www.youtube.com/embed/${v.videoId}" allowfullscreen></iframe>` : `<div class="aspect-video flex items-center justify-center text-xs text-slate-500">Không nhận diện được ID video</div>`}
+                    <div class="p-3 flex items-center justify-between gap-2 bg-white">
+                      <div class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(v.title)}</div>
+                      <button onclick="deleteYtVideo('${cat.id}','${v.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+    function openAddYtCat() {
+      openModal('Thêm phân loại YouTube', `
+        <form onsubmit="submitAddYtCat(event)" class="space-y-3">
+          <input id="ytCatName" required placeholder="VD: Nấu ăn, Podcast..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Tạo</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddYtCat(e) {
+      e.preventDefault();
+      const c = { id: uid('yt'), name: document.getElementById('ytCatName').value.trim(), videos: [] };
+      state.youtubeCategories.push(c); uiState.ytCategoryId = c.id;
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteYtCat(id) {
+      askConfirm('Xoá phân loại YouTube này?', () => {
+        state.youtubeCategories = state.youtubeCategories.filter(c => c.id !== id);
+        if (uiState.ytCategoryId === id) uiState.ytCategoryId = state.youtubeCategories[0]?.id || null;
+        saveData(); renderCurrentView();
+      });
+    }
+    function openAddYtVideo(catId) {
+      openModal('Thêm link YouTube', `
+        <form onsubmit="submitAddYtVideo(event,'${catId}')" class="space-y-3">
+          <input id="yvTitle" required placeholder="Tiêu đề video..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="yvUrl" required placeholder="Dán link YouTube (https://youtube.com/watch?v=...)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button></div>
+        </form>
+      `, 'max-w-sm');
+    }
+    function submitAddYtVideo(e, catId) {
+      e.preventDefault();
+      const c = state.youtubeCategories.find(x => x.id === catId);
+      if (!c) return;
+      const url = document.getElementById('yvUrl').value.trim();
+      c.videos.push({ id: uid('yv'), title: document.getElementById('yvTitle').value.trim(), url, videoId: extractYoutubeId(url) });
+      saveData(); closeModal(); renderCurrentView();
+    }
+    function deleteYtVideo(catId, vid) {
+      const c = state.youtubeCategories.find(x => x.id === catId);
+      if (!c) return;
+      c.videos = c.videos.filter(v => v.id !== vid);
+      saveData(); renderCurrentView();
+    }
+
+    /*************************************************************************
+     * 18. MODULE: BOOKS & MOVIES (Shelf.im)
+     *************************************************************************/
+    function renderShelf() {
+      const isBooks = uiState.shelfTab === 'books';
+      const list = isBooks ? state.books : state.movies;
+      return `
+        <div class="space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+              <button onclick="uiState.shelfTab='books'; renderCurrentView();" class="px-4 py-1.5 text-xs font-semibold rounded-lg ${isBooks ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Sách (${state.books.length})</button>
+              <button onclick="uiState.shelfTab='movies'; renderCurrentView();" class="px-4 py-1.5 text-xs font-semibold rounded-lg ${!isBooks ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}">Phim (${state.movies.length})</button>
+            </div>
+            <button onclick="openAddShelfModal('${uiState.shelfTab}')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">+ Thêm ${isBooks ? 'sách' : 'phim'}</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${list.map(item => `
+              <div onclick="openShelfDetail('${uiState.shelfTab}','${item.id}')" class="bg-white border border-slate-200 rounded-2xl overflow-hidden cursor-pointer hover:border-blue-400 transition flex flex-col">
+                ${item.cover ? `<img src="${item.cover}" class="w-full h-44 object-cover" alt="${escapeHtml(item.title)}" />` : `<div class="w-full h-44 bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="${isBooks ? 'book' : 'film'}" class="w-10 h-10"></i></div>`}
+                <div class="p-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(item.title)}</h4>
+                      <button onclick="event.stopPropagation(); deleteShelfItem('${uiState.shelfTab}','${item.id}')" class="text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(isBooks ? item.author : item.director)}</p>
+                  </div>
+                  <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+                    <span class="px-2 py-0.5 rounded-full bg-green-50 text-green-700 font-semibold">${escapeHtml(item.status)}</span>
+                    <span class="font-bold text-blue-600">${'★'.repeat(item.rating || 5)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    function openAddShelfModal(tab) {
+      const isBooks = tab === 'books';
+      openModal(`Thêm ${isBooks ? 'cuốn sách' : 'bộ phim'} mới`, `
+        <form onsubmit="submitAddShelf(event,'${tab}')" class="space-y-3">
+          <input id="shTitle" required placeholder="Tên ${isBooks ? 'sách' : 'phim'}..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="shCreator" placeholder="${isBooks ? 'Tác giả' : 'Đạo diễn'}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <select id="shStatus" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"><option>Dự định</option><option>Đang ${isBooks ? 'đọc' : 'xem'}</option><option>Đã ${isBooks ? 'đọc' : 'xem'}</option></select>
+            <select id="shRating" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"><option value="5">5 sao</option><option value="4">4 sao</option><option value="3">3 sao</option><option value="2">2 sao</option><option value="1">1 sao</option></select>
+          </div>
+          <div><label class="text-xs text-slate-500">Ảnh bìa (tuỳ chọn)</label><input id="shCover" type="file" accept="image/*" class="mt-1 w-full text-xs" /></div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Huỷ</button><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Thêm</button></div>
+        </form>
+      `, 'max-w-md');
+    }
+    function submitAddShelf(e, tab) {
+      e.preventDefault();
+      const isBooks = tab === 'books';
+      const file = document.getElementById('shCover').files[0];
+      const push = (cover) => {
+        const obj = { id: uid(isBooks ? 'bk' : 'mv'), title: document.getElementById('shTitle').value.trim(), status: document.getElementById('shStatus').value, rating: Number(document.getElementById('shRating').value), cover, notes: '', summary: '', files: [] };
+        if (isBooks) obj.author = document.getElementById('shCreator').value.trim();
+        else obj.director = document.getElementById('shCreator').value.trim();
+        state[tab].unshift(obj);
+        saveData(); closeModal(); renderCurrentView(); showToast('Đã thêm vào kệ');
+      };
+      if (file) {
+        const r = new FileReader(); r.onload = () => push(r.result); r.readAsDataURL(file);
+      } else push('');
+    }
+    function deleteShelfItem(tab, id) {
+      askConfirm('Xoá mục này khỏi kệ?', () => {
+        state[tab] = state[tab].filter(x => x.id !== id);
+        saveData(); renderCurrentView();
+      });
+    }
+    function openShelfDetail(tab, id) {
+      const item = state[tab].find(x => x.id === id);
+      if (!item) return;
+      openModal(item.title, `
+        <form onsubmit="saveShelfDetail(event,'${tab}','${id}')" class="space-y-4">
+          <div>
+            <label class="text-xs font-bold text-slate-700">Ghi chú (Notes)</label>
+            <textarea id="sdNotes" rows="4" class="mt-1 w-full p-3 rounded-xl border border-slate-300 text-sm">${escapeHtml(item.notes || '')}</textarea>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">Tổng kết / Cảm nhận (Summary)</label>
+            <textarea id="sdSummary" rows="4" class="mt-1 w-full p-3 rounded-xl border border-slate-300 text-sm">${escapeHtml(item.summary || '')}</textarea>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700 block mb-1">Upload file đính kèm (tài liệu, ảnh, PDF...)</label>
+            <input type="file" onchange="attachShelfFile(event,'${tab}','${id}')" class="text-xs" />
+            <div class="mt-2 space-y-1">
+              ${(item.files || []).map((f, idx) => `
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                  <span class="truncate">${escapeHtml(f.name)}</span>
+                  <button type="button" onclick="removeShelfFile('${tab}','${id}',${idx})" class="text-red-500 ml-2">Xoá</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-200">Đóng</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu chi tiết</button>
+          </div>
+        </form>
+      `, 'max-w-xl');
+    }
+    function saveShelfDetail(e, tab, id) {
+      e.preventDefault();
+      const item = state[tab].find(x => x.id === id);
+      if (!item) return;
+      item.notes = document.getElementById('sdNotes').value;
+      item.summary = document.getElementById('sdSummary').value;
+      saveData(); closeModal(); renderCurrentView(); showToast('Đã lưu ghi chú & tổng kết');
+    }
+    function attachShelfFile(e, tab, id) {
+      const file = e.target.files[0];
+      const item = state[tab].find(x => x.id === id);
+      if (!file || !item) return;
+      if (!item.files) item.files = [];
+      item.files.push({ name: file.name, size: file.size });
+      saveData(); openShelfDetail(tab, id); showToast('Đã đính kèm tệp');
+    }
+    function removeShelfFile(tab, id, idx) {
+      const item = state[tab].find(x => x.id === id);
+      if (!item) return;
+      item.files.splice(idx, 1);
+      saveData(); openShelfDetail(tab, id);
+    }
+
+    /*************************************************************************
+     * 19. INIT
+     *************************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('globalDatePicker').value = selectedDate;
+      document.getElementById('sidebarDateDisplay').textContent = formatDateVN(selectedDate);
+      renderSidebar();
+      renderCurrentView();
+    });
+  </script>
+
+  <!-- Đồng bộ Google Drive (thư mục ẩn của ứng dụng, drive.appdata) -->
+  <script>
+  (function () {
+    const LKEY = STORAGE_KEY + '_at';
+    const CID_KEY = 'athena_gclient_id';
+    const CONSENT_KEY = 'athena_gdrive_consented';
+    const FILE_NAME = 'athena-data.json';
+    const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+    let token = null, tokenExp = 0, tokenClient = null, fileId = null;
+    let pushing = false, dirty = false, timer = null, ready = false, gisLoading = null;
+    let hadLocal = false;
+    try { hadLocal = localStorage.getItem(STORAGE_KEY) !== null; } catch (e) {}
+
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:60;font:600 11px Inter,sans-serif;padding:6px 12px;border-radius:999px;background:#0f172a;color:#fff;opacity:.92;border:0;cursor:pointer';
+    badge.onclick = openSettings;
+    document.body.appendChild(badge);
+    const setStatus = t => { badge.textContent = t; };
+    const BUILTIN_CID = ''; // Dán Client ID vào giữa hai dấu nháy này nếu muốn mọi thiết bị tự có sẵn
+    const getCid = () => { try { return localStorage.getItem(CID_KEY) || BUILTIN_CID; } catch (e) { return BUILTIN_CID; } };
+    const localAt = () => { try { return Number(localStorage.getItem(LKEY)) || 0; } catch (e) { return 0; } };
+    const isConnected = () => !!token && Date.now() < tokenExp - 30000;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    const origSave = saveData;
+    saveData = function () {
+      origSave();
+      try { localStorage.setItem(LKEY, String(Date.now())); } catch (e) {}
+      if (getCid()) { setStatus('☁ Chưa đồng bộ…'); clearTimeout(timer); timer = setTimeout(push, 1500); }
+    };
+
+    function loadGIS() {
+      if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+      if (gisLoading) return gisLoading;
+      gisLoading = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = res; s.onerror = () => rej(new Error('Không tải được Google Sign-In'));
+        document.head.appendChild(s);
+      });
+      return gisLoading;
+    }
+
+    function requestToken(interactive) {
+      return new Promise(async (resolve, reject) => {
+        const cid = getCid();
+        if (!cid) return reject(new Error('no_client_id'));
+        try { await loadGIS(); } catch (e) { return reject(e); }
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: cid,
+          scope: SCOPE,
+          callback: r => {
+            if (r.error) return reject(new Error(r.error));
+            token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+            try { localStorage.setItem(CONSENT_KEY, '1'); } catch (e) {}
+            resolve();
+          },
+          error_callback: err => reject(new Error(err && err.type || 'popup_error'))
+        });
+        const consented = (() => { try { return localStorage.getItem(CONSENT_KEY) === '1'; } catch (e) { return false; } })();
+        tokenClient.requestAccessToken({ prompt: consented ? '' : 'consent' });
+      });
+    }
+
+    async function api(url, opts) {
+      opts = opts || {};
+      opts.headers = Object.assign({ Authorization: 'Bearer ' + token }, opts.headers || {});
+      const r = await fetch(url, opts);
+      if (r.status === 401) { token = null; throw new Error('expired'); }
+      if (!r.ok) throw new Error('drive_' + r.status + ' ' + (await r.text()).slice(0, 120));
+      return r;
+    }
+
+    async function findFile() {
+      const q = encodeURIComponent("name='" + FILE_NAME + "'");
+      const r = await api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=' + q + '&fields=files(id)&pageSize=1');
+      const j = await r.json();
+      fileId = j.files && j.files[0] ? j.files[0].id : null;
+      return fileId;
+    }
+
+    async function download() {
+      const r = await api('https://www.googleapis.com/drive/v3/files/' + fileId + '?alt=media');
+      return r.json();
+    }
+
+    async function upload(payload) {
+      const body = JSON.stringify(payload);
+      if (fileId) {
+        await api('https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body
+        });
+      } else {
+        const boundary = 'athena' + Date.now();
+        const meta = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' });
+        const multi = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+          '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + boundary + '--';
+        const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+          method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: multi
+        });
+        fileId = (await r.json()).id;
+      }
+    }
+
+    async function push() {
+      timer = null;
+      if (!getCid()) return;
+      if (!isConnected()) { setStatus('☁ Bấm để kết nối lại Drive'); dirty = true; return; }
+      if (pushing) { dirty = true; return; }
+      pushing = true;
+      try {
+        let at = localAt(); if (!at) { at = Date.now(); try { localStorage.setItem(LKEY, String(at)); } catch (e) {} }
+        await upload({ at, state });
+        setStatus('☁ Đã lưu lên Drive');
+      } catch (e) {
+        console.error('Drive push lỗi:', e);
+        setStatus(e.message === 'expired' ? '☁ Bấm để kết nối lại Drive' : '☁ Lỗi lưu Drive (bấm để xem)');
+        dirty = true;
+      } finally { pushing = false; if (dirty && isConnected()) { dirty = false; timer = setTimeout(push, 1500); } }
+    }
+
+    function applyRemote(obj, at) {
+      state = Object.assign(createDefaultData(), obj);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localStorage.setItem(LKEY, String(at)); } catch (e) {}
+      uiState.studyFolderId = state.studyFolders[0]?.id || null;
+      uiState.activeNoteId = state.studyFolders[0]?.notes?.[0]?.id || null;
+      uiState.activeDocId = state.studyFolders[0]?.docs?.[0]?.id || null;
+      uiState.accountFolderId = state.accountFolders[0]?.id || null;
+      uiState.ytCategoryId = state.youtubeCategories[0]?.id || null;
+      uiState.inventoryCatId = state.inventoryCategories[0]?.id || null;
+      renderSidebar(); renderCurrentView();
+    }
+
+    async function pull() {
+      setStatus('☁ Đang đồng bộ…');
+      await findFile();
+      const mine = localAt();
+      if (fileId) {
+        const remote = await download();
+        const rat = Number(remote.at) || 0;
+        if (rat > mine && remote.state) {
+          const open = !document.getElementById('modalOverlay').classList.contains('hidden');
+          if (!open) { applyRemote(remote.state, rat); setStatus('☁ Đã tải từ Drive'); }
+          return;
+        }
+        if (rat === mine) { setStatus('☁ Đã đồng bộ Drive'); return; }
+      }
+      if (fileId || hadLocal) { await push(); } else { setStatus('☁ Đã kết nối Drive'); }
+    }
+
+    async function connect(interactive) {
+      try {
+        setStatus('☁ Đang kết nối Drive…');
+        await requestToken(interactive);
+        ready = true;
+        await pull();
+      } catch (e) {
+        console.error('Drive connect lỗi:', e);
+        const m = e.message || '';
+        if (m === 'no_client_id') setStatus('☁ Bấm để cài đặt Google Drive');
+        else if (/popup|blocked|closed|dismissed/i.test(m)) setStatus('☁ Bấm để kết nối lại Drive');
+        else setStatus('☁ Lỗi Drive: ' + m.slice(0, 40) + ' (bấm để xem)');
+      }
+    }
+
+    function openSettings() {
+      const cid = getCid();
+      const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      openModal('Đồng bộ Google Drive', `
+        <div class="space-y-4 text-sm text-slate-700">
+          <p>Dữ liệu được lưu vào <b>thư mục ẩn của ứng dụng</b> trong Google Drive của bạn (không lẫn với file khác, không giới hạn như trình duyệt) và tự đồng bộ giữa mọi thiết bị.</p>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+            <div class="font-semibold">Cài đặt 1 lần (khoảng 5 phút):</div>
+            <ol class="list-decimal pl-5 space-y-1">
+              <li>Vào <b>console.cloud.google.com</b> → tạo một Project mới.</li>
+              <li><b>APIs &amp; Services → Library</b> → bật <b>Google Drive API</b>.</li>
+              <li><b>OAuth consent screen</b> → chọn External → điền tên app → ở mục <b>Test users</b> thêm đúng email Google của bạn.</li>
+              <li><b>Credentials → Create credentials → OAuth client ID</b> → loại <b>Web application</b> → mục <b>Authorized JavaScript origins</b> nhập: <code>${esc(location.origin)}</code> (không có dấu / ở cuối).</li>
+              <li>Sao chép <b>Client ID</b> (dạng ...apps.googleusercontent.com) và dán vào ô dưới.</li>
+            </ol>
+          </div>
+          <input id="gdCid" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" placeholder="Dán Client ID vào đây" value="${esc(cid)}" />
+          <div class="flex flex-wrap gap-2 justify-end">
+            <button type="button" id="gdOff" class="px-4 py-2 text-sm rounded-xl border border-slate-300">Ngắt kết nối</button>
+            <button type="button" id="gdOn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 text-white">Lưu &amp; kết nối Drive</button>
+          </div>
+        </div>`, 'max-w-xl');
+      document.getElementById('gdOn').onclick = () => {
+        const v = document.getElementById('gdCid').value.trim();
+        if (!/\.apps\.googleusercontent\.com$/.test(v)) { showToast('Client ID chưa đúng định dạng', 'error'); return; }
+        try { localStorage.setItem(CID_KEY, v); } catch (e) {}
+        closeModal(); connect(true);
+      };
+      document.getElementById('gdOff').onclick = () => {
+        try { localStorage.removeItem(CID_KEY); localStorage.removeItem(CONSENT_KEY); } catch (e) {}
+        if (token && window.google) { try { google.accounts.oauth2.revoke(token, () => {}); } catch (e) {} }
+        token = null; ready = false; closeModal(); setStatus('☁ Bấm để cài đặt Google Drive');
+        showToast('Đã ngắt kết nối. Dữ liệu trên Drive vẫn còn.');
+      };
+    }
+
+    // Khởi động
+    if (!getCid()) { setStatus('☁ Bấm để cài đặt Google Drive'); }
+    else {
+      setStatus('☁ Bấm để kết nối Drive');
+      connect(false);
+      // Nếu trình duyệt chặn popup tự động, lần chạm đầu tiên sẽ kết nối lại
+      const once = () => { document.removeEventListener('pointerdown', once, true); if (!isConnected() && getCid()) connect(true); };
+      document.addEventListener('pointerdown', once, true);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && ready && isConnected() && !pushing && !timer) pull().catch(e => console.error(e));
+    });
+    setInterval(() => { if (ready && !isConnected() && getCid()) setStatus('☁ Bấm để kết nối lại Drive'); }, 60000);
+  })();
+  </script>
+</body>
+
+</html>
